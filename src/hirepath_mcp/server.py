@@ -70,12 +70,19 @@ async def ping(ctx: Context[AppContext], message: str = "pong") -> PingResult:
     return PingResult(message=message, server_time=datetime.now(UTC), database_ok=database_ok)
 
 @mcp.tool()
-async def add_application(ctx: Context[AppContext]):
-            
+async def add_application(ctx: Context[AppContext], input):
+    app = ctx.request_context.lifespan_context
 
+    async with app.sessionmaker() as session:
+        pass
 
 def main() -> None:
-    mcp.run()
+    settings = get_settings()
+    if settings.mcp_transport == "streamable-http":
+        log.info("serving on http://%s:%s/mcp", settings.mcp_host, settings.mcp_port)
+        mcp.run("streamable-http", host=settings.mcp_host, port=settings.mcp_port)
+    else:
+        mcp.run()
 
 
 if __name__ == "__main__":
