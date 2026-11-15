@@ -1,0 +1,3 @@
+from hirepath_mcp.server import main
+
+__all__ = ["main"]

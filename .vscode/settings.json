@@ -1,0 +1,17 @@
+{
+  // Disable AI inline completions (ghost text) — GitHub Copilot and any other inline-suggestion provider
+  "editor.inlineSuggest.enabled": false,
+  "github.copilot.enable": {
+    "*": false
+  },
+  "github.copilot.nextEditSuggestions.enabled": false,
+
+  // Keep regular IntelliSense: suggestion popup, snippets, language-server completions
+  "editor.quickSuggestions": {
+    "other": "on",
+    "comments": "off",
+    "strings": "off"
+  },
+  "editor.suggestOnTriggerCharacters": true,
+  "editor.snippetSuggestions": "inline"
+}
