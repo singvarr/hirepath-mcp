@@ -3,16 +3,22 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import text, select, func
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from hirepath_mcp.config import get_settings
 from hirepath_mcp.db import create_engine, create_sessionmaker
+from hirepath_mcp.models import Application, ApplicationStatus
+from hirepath_mcp.dto import (
+    ApplicationStats,
+    CreateApplicationPayload,
+    ErrorResponse,
+    UpdateApplicationStatusPayload,
+    MCPResponse,
+)
 
 # stderr only: stdout is reserved for the protocol on stdio
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
@@ -49,32 +55,65 @@ mcp = MCPServer(
 )
 
 
-class PingResult(BaseModel):
-    message: str = Field(description="Echoed message")
-    server_time: datetime
-    database_ok: bool = Field(description="Whether a trivial query against Postgres succeeded")
-
-
 @mcp.tool()
-async def ping(ctx: Context[AppContext], message: str = "pong") -> PingResult:
-    """Health check. Echoes the message along with the server's UTC time and database status."""
-    log.info("ping called with %r", message)
-    app = ctx.request_context.lifespan_context
-    try:
-        async with app.sessionmaker() as session:
-            await session.execute(text("SELECT 1"))
-        database_ok = True
-    except Exception:
-        log.exception("database health check failed")
-        database_ok = False
-    return PingResult(message=message, server_time=datetime.now(UTC), database_ok=database_ok)
-
-@mcp.tool()
-async def add_application(ctx: Context[AppContext], input):
+async def add_application(ctx: Context[AppContext], input: CreateApplicationPayload):
     app = ctx.request_context.lifespan_context
 
     async with app.sessionmaker() as session:
-        pass
+        application = Application(**input.model_dump(), status=ApplicationStatus.APPLIED)
+        session.add(application)
+
+        await session.commit()
+
+
+@mcp.tool()
+async def update_application_status(ctx: Context[AppContext], input: UpdateApplicationStatusPayload):
+    app = ctx.request_context.lifespan_context
+
+    status_positions = list(enumerate(ApplicationStatus))
+    update_status_position = next(
+        position
+        for position, status in status_positions
+        if status == input.status
+    )
+
+    async with app.sessionmaker() as session:
+        application = await session.scalar(select(Application).where(Application.id == input.id))
+
+        if not application:
+            return ErrorResponse(reason="Application not found")
+
+        application_status_position = next(
+            position
+            for position, status in status_positions
+            if status == application.status
+        )
+
+        if update_status_position >= application_status_position:
+            return ErrorResponse(
+                reason=f"Cannot transfer application from {application.status} to {input.status}"
+            )
+
+        application.status = input.status
+
+        await session.commit()
+
+
+@mcp.tool()
+async def get_pipeline_stats(ctx: Context[AppContext]) -> MCPResponse[list[ApplicationStats]]:
+    app = ctx.request_context.lifespan_context
+
+    async with app.sessionmaker() as session:
+        result = await session.scalar(
+            select(Application.status, func.count(Application.id).label('count')).group_by(
+                Application.status
+            )
+        )
+
+        return result
+
+@mcp.tool
+async def 
 
 def main() -> None:
     settings = get_settings()
