@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, MetaData, String, Text, func
+from sqlalchemy import Date, DateTime, Enum, MetaData, String, Text, func, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Deterministic constraint names so Alembic migrations are stable and reversible.
@@ -30,6 +30,7 @@ class ApplicationStatus(enum.StrEnum):
 
 class Application(Base):
     __tablename__ = "applications"
+    __table_args__ = (Index("ix_cursor_key", "created_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     company: Mapped[str] = mapped_column(String(200), index=True)

@@ -20,7 +20,7 @@ class UpdateApplicationStatusPayload(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    isError = Field(default=True, description="Indicated error response")
+    is_error: bool = Field(default=True, description="Indicated error response")
     reason: str = Field(description="Failure reason")
     payload: Optional[dict] = Field(default=None, description="Extra details about failed operation")
 
@@ -30,6 +30,6 @@ class ApplicationStats(BaseModel):
     count: int = Field(description="Application count of each status")
 
 
-T = TypeVar(bound=BaseModel)
+T = TypeVar(name="T")
 
 MCPResponse = Union[T, ErrorResponse]

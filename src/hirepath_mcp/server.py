@@ -41,11 +41,11 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         # Fail fast at startup if the database is unreachable, instead of on the first tool call.
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-        log.info("connected to postgres at %s:%s/%s", settings.postgres_host, settings.postgres_port, settings.postgres_db)
+        # log.info("connected to postgres at %s:%s/%s", settings.postgres_host, settings.postgres_port, settings.postgres_db)
         yield AppContext(engine=engine, sessionmaker=create_sessionmaker(engine))
     finally:
         await engine.dispose()
-        log.info("database engine disposed")
+        # log.info("database engine disposed")
 
 
 mcp = MCPServer(
@@ -67,7 +67,7 @@ async def add_application(ctx: Context[AppContext], input: CreateApplicationPayl
 
 
 @mcp.tool()
-async def update_application_status(ctx: Context[AppContext], input: UpdateApplicationStatusPayload):
+async def update_application_status(ctx: Context[AppContext], input: UpdateApplicationStatusPayload) -> None:
     app = ctx.request_context.lifespan_context
 
     status_positions = list(enumerate(ApplicationStatus))
@@ -98,6 +98,8 @@ async def update_application_status(ctx: Context[AppContext], input: UpdateAppli
 
         await session.commit()
 
+        # return application
+
 
 @mcp.tool()
 async def get_pipeline_stats(ctx: Context[AppContext]) -> MCPResponse[list[ApplicationStats]]:
@@ -112,8 +114,6 @@ async def get_pipeline_stats(ctx: Context[AppContext]) -> MCPResponse[list[Appli
 
         return result
 
-@mcp.tool
-async def 
 
 def main() -> None:
     settings = get_settings()
