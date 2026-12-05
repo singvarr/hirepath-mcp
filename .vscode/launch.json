@@ -1,0 +1,13 @@
+{
+  "configurations": [
+  {
+      "name": "Debug tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-x", "tests"],
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    }
+  ]
+}

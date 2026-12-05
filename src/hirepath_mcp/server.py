@@ -69,9 +69,6 @@ async def ping(ctx: Context[AppContext], message: str = "pong") -> PingResult:
         database_ok = False
     return PingResult(message=message, server_time=datetime.now(UTC), database_ok=database_ok)
 
-@mcp.tool()
-async def add_application(ctx: Context[AppContext]):
-            
 
 
 def main() -> None:
