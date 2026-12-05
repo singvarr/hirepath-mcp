@@ -2,20 +2,6 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "MCP server (HTTP, for Inspector)",
-      "type": "debugpy",
-      "request": "launch",
-      "module": "hirepath_mcp",
-      "python": "${workspaceFolder}/.venv/bin/python",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "MCP_TRANSPORT": "streamable-http",
-        "MCP_PORT": "8000"
-      },
-      "console": "integratedTerminal",
-      "justMyCode": true
-    },
-    {
       "name": "Debug tests",
       "type": "debugpy",
       "request": "launch",
@@ -23,6 +9,16 @@
       "args": ["-x", "tests"],
       "justMyCode": false,
       "console": "integratedTerminal"
+    },
+    {
+      "name": "hirepath (HTTP)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "hirepath_mcp",
+      "cwd": "${workspaceFolder}",
+      "env": { "MCP_TRANSPORT": "streamable-http" },
+      // "preLaunchTask": "db: up",
+      "justMyCode": false
     }
   ]
 }
