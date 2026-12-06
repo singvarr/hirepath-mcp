@@ -13,5 +13,8 @@
     "strings": "off"
   },
   "editor.suggestOnTriggerCharacters": true,
-  "editor.snippetSuggestions": "inline"
+  "editor.snippetSuggestions": "inline",
+
+  // Vertical guide at the project's max line length (black / flake8 are set to 100)
+  "editor.rulers": [100]
 }
