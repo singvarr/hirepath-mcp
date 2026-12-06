@@ -8,6 +8,7 @@ from sqlalchemy import Select, and_, desc, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hirepath_mcp.db.models import CursorPage
+from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
 
 T = TypeVar("T")
 
@@ -48,7 +49,7 @@ class CursorPagination:
     async def paginate(
         session: AsyncSession,
         stmt: Select[T],
-        limit: int = 20,
+        limit: int = DEFAULT_PAGINATION_LIMIT,
         cursor: Optional[str] = None,
     ) -> CursorPage[T]:
         model = CursorPagination._entity_of(stmt)
