@@ -41,7 +41,12 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         # Fail fast at startup if the database is unreachable, instead of on the first tool call.
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-        # log.info("connected to postgres at %s:%s/%s", settings.postgres_host, settings.postgres_port, settings.postgres_db)
+        log.info(
+            "connected to postgres at %s:%s/%s",
+            settings.postgres_host,
+            settings.postgres_port,
+            settings.postgres_db,
+        )
         yield AppContext(engine=engine, sessionmaker=create_sessionmaker(engine))
     finally:
         await engine.dispose()
@@ -67,14 +72,15 @@ async def add_application(ctx: Context[AppContext], input: CreateApplicationPayl
 
 
 @mcp.tool()
-async def update_application_status(ctx: Context[AppContext], input: UpdateApplicationStatusPayload) -> None:
+async def update_application_status(
+    ctx: Context[AppContext],
+    input: UpdateApplicationStatusPayload,
+) -> None:
     app = ctx.request_context.lifespan_context
 
     status_positions = list(enumerate(ApplicationStatus))
     update_status_position = next(
-        position
-        for position, status in status_positions
-        if status == input.status
+        position for position, status in status_positions if status == input.status
     )
 
     async with app.sessionmaker() as session:
@@ -84,9 +90,7 @@ async def update_application_status(ctx: Context[AppContext], input: UpdateAppli
             return ErrorResponse(reason="Application not found")
 
         application_status_position = next(
-            position
-            for position, status in status_positions
-            if status == application.status
+            position for position, status in status_positions if status == application.status
         )
 
         if update_status_position >= application_status_position:
@@ -107,7 +111,7 @@ async def get_pipeline_stats(ctx: Context[AppContext]) -> MCPResponse[list[Appli
 
     async with app.sessionmaker() as session:
         result = await session.scalar(
-            select(Application.status, func.count(Application.id).label('count')).group_by(
+            select(Application.status, func.count(Application.id).label("count")).group_by(
                 Application.status
             )
         )
