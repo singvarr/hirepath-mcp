@@ -30,10 +30,13 @@ dev = [
     "flake8>=7.5.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "debugpy>=1.8.22",
+    "polyfactory>=3.5.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers"
 
 [tool.black]
