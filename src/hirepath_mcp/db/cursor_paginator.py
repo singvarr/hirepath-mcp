@@ -38,7 +38,9 @@ class CursorPagination:
         entity = descriptions[0].get("entity") if len(descriptions) == 1 else None
 
         if entity is None or descriptions[0]["expr"] is not entity:
-            raise TypeError("Cursor pagination expects a statement selecting exactly one ORM entity")
+            raise TypeError(
+                "Cursor pagination expects a statement selecting exactly one ORM entity"
+            )
 
         return entity
 

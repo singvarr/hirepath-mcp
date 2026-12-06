@@ -22,7 +22,10 @@ class UpdateApplicationStatusPayload(BaseModel):
 class ErrorResponse(BaseModel):
     is_error: bool = Field(default=True, description="Indicated error response")
     reason: str = Field(description="Failure reason")
-    payload: Optional[dict] = Field(default=None, description="Extra details about failed operation")
+    payload: Optional[dict] = Field(
+        default=None,
+        description="Extra details about failed operation",
+    )
 
 
 class ApplicationStats(BaseModel):
