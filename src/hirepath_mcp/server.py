@@ -21,7 +21,7 @@ from hirepath_mcp.applications.dto import (
     UpdateApplicationStatusPayload,
 )
 from hirepath_mcp.config import get_settings
-from hirepath_mcp.db import create_engine, create_sessionmaker
+from hirepath_mcp.db import create_engine, create_sessionmaker, get_dialect_insert
 from hirepath_mcp.db.models import CursorPage
 
 # stderr only: stdout is reserved for the protocol on stdio
@@ -54,6 +54,7 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         )
 
         sessionmaker = create_sessionmaker(engine)
+        insert = get_dialect_insert(engine)
 
         yield AppContext(
             engine=engine,
@@ -62,7 +63,7 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
             applications=ApplicationService(
                 sessionmaker=sessionmaker,
                 user_id=settings.user_id,
-                dialect_name=engine.dialect.name,
+                insert=insert,
             ),
         )
     finally:

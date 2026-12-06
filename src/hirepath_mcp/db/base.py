@@ -1,5 +1,4 @@
 from sqlalchemy import MetaData
-from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import DeclarativeBase
 
 # Deterministic constraint names so Alembic migrations are stable and reversible.
@@ -14,6 +13,3 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
-
-
-SQL_DIALECT_INSERTS = {"postgresql": postgresql.insert, "sqlite": sqlite.insert}

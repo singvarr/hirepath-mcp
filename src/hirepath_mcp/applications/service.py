@@ -20,7 +20,7 @@ from hirepath_mcp.applications.models import (
     ACTIVE_APPLICATION_UNIQUE_INDEX,
     Application,
 )
-from hirepath_mcp.db import SQL_DIALECT_INSERTS
+from hirepath_mcp.db import DialectInsert
 
 
 class ApplicationService:
@@ -28,19 +28,17 @@ class ApplicationService:
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
         user_id: UUID,
-        dialect_name: str,
+        insert: DialectInsert,
     ) -> None:
         self._sessionmaker = sessionmaker
-        self._dialect_name = dialect_name
+        self._insert = insert
 
         self._user_id = user_id
 
     async def add_application(self, input: CreateApplicationPayload) -> CreateApplicationResponse:
-        insert = SQL_DIALECT_INSERTS[self._dialect_name]
-
         new_id = uuid4()
 
-        stmt = insert(Application).values(
+        stmt = self._insert(Application).values(
             **input.model_dump(),
             id=new_id,
             status=ApplicationStatus.APPLIED,
