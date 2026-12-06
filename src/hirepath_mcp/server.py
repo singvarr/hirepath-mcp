@@ -35,7 +35,12 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         # Fail fast at startup if the database is unreachable, instead of on the first tool call.
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-        log.info("connected to postgres at %s:%s/%s", settings.postgres_host, settings.postgres_port, settings.postgres_db)
+        log.info(
+            "connected to postgres at %s:%s/%s",
+            settings.postgres_host,
+            settings.postgres_port,
+            settings.postgres_db,
+        )
         yield AppContext(engine=engine, sessionmaker=create_sessionmaker(engine))
     finally:
         await engine.dispose()
@@ -68,7 +73,6 @@ async def ping(ctx: Context[AppContext], message: str = "pong") -> PingResult:
         log.exception("database health check failed")
         database_ok = False
     return PingResult(message=message, server_time=datetime.now(UTC), database_ok=database_ok)
-
 
 
 def main() -> None:
