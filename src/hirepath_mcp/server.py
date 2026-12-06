@@ -13,13 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from hirepath_mcp.app.dto import MCPResponse
 from hirepath_mcp.applications.service import ApplicationService
 from hirepath_mcp.applications.dto import (
+    ApplicationDetails,
     ApplicationStats,
     CreateApplicationPayload,
     CreateApplicationResponse,
     SearchApplicationsInput,
     UpdateApplicationStatusPayload,
 )
-from hirepath_mcp.applications.models import Application
 from hirepath_mcp.config import get_settings
 from hirepath_mcp.db import create_engine, create_sessionmaker
 from hirepath_mcp.db.models import CursorPage
@@ -90,7 +90,7 @@ async def add_application(
 async def search_applications(
     ctx: Context[AppContext],
     input: SearchApplicationsInput,
-) -> CursorPage[Application]:
+) -> CursorPage[ApplicationDetails]:
     app = ctx.request_context.lifespan_context
     return await app.applications.search_applications(input)
 
@@ -98,7 +98,7 @@ async def search_applications(
 async def update_application_status(
     ctx: Context[AppContext],
     input: UpdateApplicationStatusPayload,
-) -> None:
+) -> MCPResponse[ApplicationDetails]:
     app = ctx.request_context.lifespan_context
     return await app.applications.update_application_status(input)
 

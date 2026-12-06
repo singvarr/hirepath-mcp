@@ -1,9 +1,11 @@
+import enum
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
-from hirepath_mcp.applications.models import ApplicationStatus
+from hirepath_mcp.applications.constants.application_status import ApplicationStatus
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
 from hirepath_mcp.app.dto import Filter
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
@@ -53,7 +55,25 @@ class CreateApplicationResponse(BaseModel):
     result: ApplicationDetails
 
 
+class ApplicationSearchField(enum.StrEnum):
+    """Application columns a search may filter on; values are the column names."""
+
+    COMPANY = "company"
+    ROLE = "role"
+    STATUS = "status"
+    APPLIED_ON = "applied_on"
+    CREATED_AT = "created_at"
+
+
+class ApplicationFilter(Filter[Any]):
+    field: ApplicationSearchField = Field(description="Application field to filter on")
+
+
 class SearchApplicationsInput(BaseModel):
-    filters: list[Filter] = []
+    filters: list[ApplicationFilter] = Field(
+        default_factory=list,
+        description="Filters combined with AND; empty means no filtering",
+    )
     limit: int = Field(default=DEFAULT_PAGINATION_LIMIT, ge=1, le=MAX_APPLICATIONS_PER_PAGE)
+    cursor: str | None = Field(default=None, description="next_cursor from the previous page")
 

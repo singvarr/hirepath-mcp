@@ -12,11 +12,13 @@ from hirepath_mcp.applications.dto import (
     UpdateApplicationStatusPayload,
     SearchApplicationsInput,
 )
+from hirepath_mcp.db.apply_filter import apply_filter
+from hirepath_mcp.db.cursor_paginator import CursorPaginator
 from hirepath_mcp.db.models import CursorPage
+from hirepath_mcp.applications.constants.application_status import ApplicationStatus, STATUS_TRANSITIONS
 from hirepath_mcp.applications.models import (
     ACTIVE_APPLICATION_UNIQUE_INDEX,
     Application,
-    ApplicationStatus,
 )
 from hirepath_mcp.db import SQL_DIALECT_INSERTS
 
@@ -63,14 +65,10 @@ class ApplicationService:
             result=ApplicationDetails.model_validate(application),
         )
 
-    async def update_application_status(self, input: UpdateApplicationStatusPayload) -> None:
-        status_positions = list(enumerate(ApplicationStatus))
-        update_status_position = next(
-            position
-            for position, status in status_positions
-            if status == input.status
-        )
-
+    async def update_application_status(
+        self,
+        input: UpdateApplicationStatusPayload,
+    ) -> MCPResponse[ApplicationDetails]:
         async with self._sessionmaker() as session:
             application = await session.scalar(
                 select(Application).where(Application.id == input.id)
@@ -79,11 +77,10 @@ class ApplicationService:
             if not application:
                 return ErrorResponse(reason="Application not found")
 
-            application_status_position = next(
-                position for position, status in status_positions if status == application.status
-            )
-
-            if update_status_position >= application_status_position:
+            if (
+                not STATUS_TRANSITIONS[application.status] or
+                input.status not in STATUS_TRANSITIONS[application.status]
+            ):
                 return ErrorResponse(
                     reason=f"Cannot transfer application from {application.status} to {input.status}"
                 )
@@ -91,11 +88,29 @@ class ApplicationService:
             application.status = input.status
 
             await session.commit()
+            # updated_at is set by the database (onupdate), so it's expired after the commit.
+            await session.refresh(application)
 
-            # return application
+        return ApplicationDetails.model_validate(application)
 
-    async def search_applications(self, input: SearchApplicationsInput) -> CursorPage[Application]:
-        pass
+    async def search_applications(
+        self, input: SearchApplicationsInput
+    ) -> CursorPage[ApplicationDetails]:
+        stmt = select(Application).where(Application.user_id == self._user_id)
+
+        for filter_ in input.filters:
+            stmt = apply_filter(stmt, getattr(Application, filter_.field.value), filter_)
+
+        async with self._sessionmaker() as session:
+            page = await CursorPaginator(session).paginate(
+                stmt, limit=input.limit, cursor=input.cursor
+            )
+
+        return CursorPage[ApplicationDetails](
+            items=[ApplicationDetails.model_validate(item) for item in page.items],
+            has_next=page.has_next,
+            next_cursor=page.next_cursor,
+        )
 
     async def get_pipeline_stats(self) -> MCPResponse[list[ApplicationStats]]:
         async with self._sessionmaker() as session:

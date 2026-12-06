@@ -1,0 +1,24 @@
+import enum
+
+
+class ApplicationStatus(enum.StrEnum):
+    WISHLIST = "wishlist"
+    APPLIED = "applied"
+    INTERVIEWING = "interviewing"
+    OFFER = "offer"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+
+INACTIVE_STATUSES = (ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)
+"""Closed applications don't block re-applying to the same role at the same company."""
+
+STATUS_TRANSITIONS: dict[ApplicationStatus, tuple[ApplicationStatus, ...] | None] = {
+    ApplicationStatus.WISHLIST: (ApplicationStatus.APPLIED, *INACTIVE_STATUSES),
+    ApplicationStatus.APPLIED: (ApplicationStatus.INTERVIEWING, *INACTIVE_STATUSES),
+    ApplicationStatus.INTERVIEWING: (ApplicationStatus.OFFER, *INACTIVE_STATUSES),
+    ApplicationStatus.OFFER: None,
+    ApplicationStatus.REJECTED: None,
+    ApplicationStatus.WITHDRAWN: None,
+}
+"""Active statuses move one step forward or close out; terminal statuses (None) can't transition."""

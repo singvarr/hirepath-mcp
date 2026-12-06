@@ -1,24 +1,16 @@
-import enum
 import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Date, DateTime, Enum, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from hirepath_mcp.applications.constants.application_status import (
+    INACTIVE_STATUSES,
+    ApplicationStatus,
+)
 from hirepath_mcp.db import Base
 
 
-class ApplicationStatus(enum.StrEnum):
-    WISHLIST = "wishlist"
-    APPLIED = "applied"
-    INTERVIEWING = "interviewing"
-    OFFER = "offer"
-    REJECTED = "rejected"
-    WITHDRAWN = "withdrawn"
-
-
-# Closed applications don't block re-applying to the same role at the same company.
-INACTIVE_STATUSES = (ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)
 ACTIVE_APPLICATION_PREDICATE = text(
     "status NOT IN (" + ", ".join(f"'{s.value}'" for s in INACTIVE_STATUSES) + ")"
 )

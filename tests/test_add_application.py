@@ -6,7 +6,11 @@ from mcp import Client
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hirepath_mcp.applications.models import Application, ApplicationStatus, INACTIVE_STATUSES
+from hirepath_mcp.applications.constants.application_status import (
+    INACTIVE_STATUSES,
+    ApplicationStatus,
+)
+from hirepath_mcp.applications.models import Application
 from tests.factories import ApplicationFactory
 
 pytestmark = pytest.mark.anyio

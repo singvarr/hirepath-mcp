@@ -13,8 +13,10 @@ from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATIO
 T = TypeVar("T")
 
 
-class CursorPagination:
+class CursorPaginator:
     """Keyset pagination over any ORM entity with `created_at` and `id` columns."""
+    def __init__(self, session: AsyncSession):
+        self._session = session
 
     @staticmethod
     def encode_cursor(created_at: datetime, item_id: UUID) -> str:
@@ -45,19 +47,18 @@ class CursorPagination:
 
         return entity
 
-    @staticmethod
     async def paginate(
-        session: AsyncSession,
+        self,
         stmt: Select[T],
         limit: int = DEFAULT_PAGINATION_LIMIT,
         cursor: Optional[str] = None,
     ) -> CursorPage[T]:
-        model = CursorPagination._entity_of(stmt)
+        model = CursorPaginator._entity_of(stmt)
 
         stmt = stmt.order_by(None).order_by(desc(model.created_at), desc(model.id))
 
         if cursor:
-            last_timestamp, last_id = CursorPagination.decode_cursor(cursor)
+            last_timestamp, last_id = CursorPaginator.decode_cursor(cursor)
             stmt = stmt.where(
                 or_(
                     model.created_at < last_timestamp,
@@ -65,12 +66,12 @@ class CursorPagination:
                 )
             )
 
-        rows = list((await session.scalars(stmt.limit(limit + 1))).all())
+        rows = list((await self._session.scalars(stmt.limit(limit + 1))).all())
         has_next = len(rows) > limit
         items = rows[:limit]
 
         next_cursor = (
-            CursorPagination.encode_cursor(items[-1].created_at, items[-1].id)
+            CursorPaginator.encode_cursor(items[-1].created_at, items[-1].id)
             if has_next and items
             else None
         )
