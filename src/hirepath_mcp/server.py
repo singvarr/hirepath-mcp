@@ -11,7 +11,6 @@ from mcp.types import ToolAnnotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from hirepath_mcp.app.dto import MCPResponse
 from hirepath_mcp.applications.service import ApplicationService
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
@@ -103,7 +102,7 @@ async def search_applications(
 async def update_application_status(
     ctx: Context[AppContext],
     input: UpdateApplicationStatusPayload,
-) -> MCPResponse[ApplicationDetails]:
+) -> ApplicationDetails:
     app = ctx.request_context.lifespan_context
     return await app.applications.update_application_status(input)
 

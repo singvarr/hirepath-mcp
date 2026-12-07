@@ -3,8 +3,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from mcp.server.mcpserver.exceptions import ToolError
 
-from hirepath_mcp.app.dto import ErrorResponse, MCPResponse
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
     ApplicationStats,
@@ -72,21 +72,21 @@ class ApplicationService:
     async def update_application_status(
         self,
         input: UpdateApplicationStatusPayload,
-    ) -> MCPResponse[ApplicationDetails]:
+    ) -> ApplicationDetails:
         async with self._sessionmaker() as session:
             application = await session.scalar(
                 select(Application).where(Application.id == input.id)
             )
 
             if not application:
-                return ErrorResponse(reason="Application not found")
+                raise ToolError("Application not found")
 
             if (
                 not STATUS_TRANSITIONS[application.status]
                 or input.status not in STATUS_TRANSITIONS[application.status]
             ):
-                return ErrorResponse(
-                    reason=f"Cannot transfer application from {application.status} to {input.status}"
+                raise ToolError(
+                    f"Cannot transfer application from {application.status} to {input.status}"
                 )
 
             application.status = input.status

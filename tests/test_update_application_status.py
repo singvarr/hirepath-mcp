@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 from mcp import Client
-from mcp.types import CallToolResult
+from mcp.types import CallToolResult, TextContent
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,9 @@ NEXT_STEP_TRANSITIONS = [
 ]
 """(current, next) pairs that move an application one step forward in the pipeline."""
 
+TOOL_ERROR_PREFIX = "Error executing tool update_application_status: "
+"""The SDK puts this in front of a raised `ToolError`'s message."""
+
 
 async def _update_application_status(
     client: Client, application_id: uuid.UUID | str, status: ApplicationStatus
@@ -51,17 +54,21 @@ async def _update_application_status(
 
 
 def _unwrap(result: CallToolResult) -> dict[str, Any]:
-    """Return the tool's payload; union return types come wrapped in a `result` key."""
+    """Return the tool's structured payload."""
     assert not result.is_error
     assert result.structured_content is not None
-    return result.structured_content["result"]
+    return result.structured_content
 
 
-def _assert_error(result: CallToolResult) -> dict[str, Any]:
-    """Assert the tool answered with an `ErrorResponse` and return it."""
-    error = _unwrap(result)
-    assert error["is_error"] is True
-    return error
+def _assert_error(result: CallToolResult) -> str:
+    """Assert the tool raised a `ToolError` and return its message without the SDK's prefix."""
+    assert result.is_error
+    assert result.structured_content is None
+    assert len(result.content) == 1
+    assert isinstance(result.content[0], TextContent)
+    text = result.content[0].text
+    assert text.startswith(TOOL_ERROR_PREFIX)
+    return text.removeprefix(TOOL_ERROR_PREFIX)
 
 
 async def _refresh(db_session: AsyncSession, application: Application) -> Application:
@@ -93,9 +100,7 @@ async def test_cannot_update_status_of_not_found_application(
     """Updating the status of an application that doesn't exist returns an error"""
     result = await _update_application_status(client, uuid.uuid4(), ApplicationStatus.APPLIED)
 
-    error = _assert_error(result)
-
-    assert error["reason"] == "Application not found"
+    assert _assert_error(result) == "Application not found"
     assert await _get_status_changes(db_session) == []
 
 
@@ -158,8 +163,9 @@ async def test_application_cannot_be_transitioned_from_terminal_status(
 
     result = await _update_application_status(client, application.id, new_status)
 
-    error = _assert_error(result)
-    assert error["reason"] == f"Cannot transfer application from {current_status} to {new_status}"
+    assert _assert_error(result) == (
+        f"Cannot transfer application from {current_status} to {new_status}"
+    )
     assert (await _refresh(db_session, application)).status == current_status
     assert await _get_status_changes(db_session) == []
 
@@ -187,7 +193,8 @@ async def test_application_cannot_skip_intermediate_steps(
 
     result = await _update_application_status(client, application.id, new_status)
 
-    error = _assert_error(result)
-    assert error["reason"] == f"Cannot transfer application from {current_status} to {new_status}"
+    assert _assert_error(result) == (
+        f"Cannot transfer application from {current_status} to {new_status}"
+    )
     assert (await _refresh(db_session, application)).status == current_status
     assert await _get_status_changes(db_session) == []

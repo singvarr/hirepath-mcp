@@ -90,27 +90,38 @@ async def test_user_can_apply_if_there_is_inactive_application(
     )
 
 
+@pytest.mark.parametrize(
+    "existing_status",
+    [
+        ApplicationStatus.WISHLIST,
+        ApplicationStatus.APPLIED,
+        ApplicationStatus.INTERVIEWING,
+        ApplicationStatus.OFFER,
+        ApplicationStatus.ACCEPTED,
+    ],
+)
 async def test_user_can_create_one_active_application_per_company(
     client: Client,
     db_session: AsyncSession,
     user_id: uuid.UUID,
+    existing_status: ApplicationStatus,
 ) -> None:
     """
     A user receives information about previously submitted application at the same role if they apply at the second time and their
-    application isn't withdrawn or cancelled
+    application isn't withdrawn or rejected (an accepted application also counts as active)
     """
     existing = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
         role="Backend Engineer",
-        status=ApplicationStatus.INTERVIEWING,
+        status=existing_status,
     )
 
     response = await _add_application(client, company="acme", role="Backend Engineer")
 
     assert response["is_created"] is False
     assert response["result"]["id"] == str(existing.id)
-    assert response["result"]["status"] == ApplicationStatus.INTERVIEWING
+    assert response["result"]["status"] == existing_status
 
     applications = await _get_user_applications(db_session, user_id)
 
