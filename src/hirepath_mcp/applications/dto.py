@@ -1,28 +1,27 @@
 import enum
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints
 
 from hirepath_mcp.applications.constants.application_status import ApplicationStatus
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
-from hirepath_mcp.app.dto import Filter
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
+
+CompanyName = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=200)
+]
+"""A company name as stored: stripped and lowercased, so lookups match regardless of case."""
 
 
 class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    company: str = Field(min_length=1, max_length=200, description="Company name")
+    company: CompanyName = Field(description="Company name")
     role: str = Field(min_length=1, max_length=200, description="Job title / role")
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
     applied_on: date | None = Field(default=None, description="Date the application was submitted")
-
-    @field_validator("company")
-    @classmethod
-    def normalize_company(cls, value: str) -> str:
-        return value.lower()
 
 
 class UpdateApplicationStatusPayload(BaseModel):
@@ -65,14 +64,23 @@ class ApplicationSearchField(enum.StrEnum):
     CREATED_AT = "created_at"
 
 
-class ApplicationFilter(Filter[Any]):
-    field: ApplicationSearchField = Field(description="Application field to filter on")
+class ApplicationFilters(BaseModel):
+    """Field names match `ApplicationFilterSet` filters; unset (None) fields aren't applied."""
+
+    company: CompanyName | None = Field(default=None, description="Exact company name")
+    applied_between: tuple[date, date] | None = Field(
+        default=None,
+        description="Inclusive (from, to) range of the date the application was submitted",
+    )
+    statuses: list[ApplicationStatus] | None = Field(
+        default=None, min_length=1, description="Match any of these statuses"
+    )
 
 
 class SearchApplicationsInput(BaseModel):
-    filters: list[ApplicationFilter] = Field(
-        default_factory=list,
-        description="Filters combined with AND; empty means no filtering",
+    filters: ApplicationFilters = Field(
+        default_factory=ApplicationFilters,
+        description="Filters combined with AND; unset filters aren't applied",
     )
     limit: int = Field(default=DEFAULT_PAGINATION_LIMIT, ge=1, le=MAX_APPLICATIONS_PER_PAGE)
     cursor: str | None = Field(default=None, description="next_cursor from the previous page")

@@ -1,26 +1,6 @@
-from enum import StrEnum
-from typing import Generic, Optional, TypeVar, Union
+from typing import Optional, TypeVar, Union
 
 from pydantic import BaseModel, Field
-
-T = TypeVar("T")
-
-
-class Comparator(StrEnum):
-    EQ = "EQ"
-    NE = "NE"
-    BETWEEN = "BETWEEN"
-    GT = "GT"
-    LT = "LT"
-    GTE = "GTE"
-    LTE = "LTE"
-    IN = "IN"
-    NIN = "NIN"
-
-
-class Filter(BaseModel, Generic[T]):
-    value: T
-    comparator: Comparator
 
 
 class ErrorResponse(BaseModel):
@@ -31,5 +11,7 @@ class ErrorResponse(BaseModel):
         description="Extra details about failed operation",
     )
 
+
+T = TypeVar("T")
 
 MCPResponse = Union[T, ErrorResponse]

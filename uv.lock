@@ -1,11 +1,11 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
     "python_full_version == '3.14.*'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
-    "(python_full_version < '3.14' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')",
+    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten')",
 ]
 
 [[package]]
@@ -585,6 +585,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "sqlalchemy-filterset" },
 ]
 
 [package.dev-dependencies]
@@ -606,6 +607,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.3" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0" },
+    { name = "sqlalchemy-filterset", specifier = ">=2.3.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -1728,6 +1730,18 @@ wheels = [
 [package.optional-dependencies]
 asyncio = [
     { name = "greenlet" },
+]
+
+[[package]]
+name = "sqlalchemy-filterset"
+version = "2.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8d/29/d51e8559b7eef2153c0f652ff06426b12dc3a632b9a8230069c0ead1e375/sqlalchemy_filterset-2.3.0.tar.gz", hash = "sha256:169912379434f2427dfe8a3fe54894dcc9f32f3132877de18e3c9970a5248d12", size = 10840, upload-time = "2024-07-27T18:13:17.296Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c6/ea/08eaaa3eca201bb048e495ceb89184425e68b6c5e1b374ba1f88c9a39528/sqlalchemy_filterset-2.3.0-py3-none-any.whl", hash = "sha256:3524fdbda14adf04dfde6e36d6422fa3c1fe0e220232c8db13eb0efa4e96ca9c", size = 10822, upload-time = "2024-07-27T18:13:16.061Z" },
 ]
 
 [[package]]

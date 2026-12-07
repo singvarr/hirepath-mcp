@@ -12,13 +12,13 @@ from hirepath_mcp.applications.dto import (
     UpdateApplicationStatusPayload,
     SearchApplicationsInput,
 )
-from hirepath_mcp.db.apply_filter import apply_filter
 from hirepath_mcp.db.cursor_paginator import CursorPaginator
 from hirepath_mcp.db.models import CursorPage
 from hirepath_mcp.applications.constants.application_status import (
     ApplicationStatus,
     STATUS_TRANSITIONS,
 )
+from hirepath_mcp.applications.filters import ApplicationFilterSet
 from hirepath_mcp.applications.models import (
     ACTIVE_APPLICATION_UNIQUE_INDEX,
     Application,
@@ -99,10 +99,14 @@ class ApplicationService:
     async def search_applications(
         self, input: SearchApplicationsInput
     ) -> CursorPage[ApplicationDetails]:
-        stmt = select(Application).where(Application.user_id == self._user_id)
+        base_stmt = select(Application).where(Application.user_id == self._user_id)
+        # exclude_none: the filters don't skip None themselves (InFilter would emit `IN (NULL)`).
+        filters = input.filters.model_dump(exclude_none=True)
 
-        for filter_ in input.filters:
-            stmt = apply_filter(stmt, getattr(Application, filter_.field.value), filter_)
+        if filters:
+            stmt = ApplicationFilterSet(base_stmt).filter_query(filters)
+        else:
+            stmt = base_stmt
 
         async with self._sessionmaker() as session:
             page = await CursorPaginator(session).paginate(
