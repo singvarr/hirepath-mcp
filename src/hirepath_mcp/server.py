@@ -48,8 +48,9 @@ async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         # Fail fast at startup if the database is unreachable, instead of on the first tool call.
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
+
         log.info(
-            "connected to postgres at %s:%s/%s",
+            "connected to DB at %s:%s/%s",
             settings.postgres_host,
             settings.postgres_port,
             settings.postgres_db,
