@@ -4,13 +4,14 @@ from typing import Any
 import pytest
 from mcp import Client
 from mcp.types import CallToolResult
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hirepath_mcp.applications.constants.application_status import (
     INACTIVE_STATUSES,
     ApplicationStatus,
 )
-from hirepath_mcp.applications.models import Application
+from hirepath_mcp.applications.models import Application, ApplicationStatusChange
 from tests.factories import ApplicationFactory
 
 pytestmark = pytest.mark.anyio
@@ -67,8 +68,25 @@ async def _refresh(db_session: AsyncSession, application: Application) -> Applic
     return application
 
 
+async def _get_status_changes(db_session: AsyncSession) -> list[ApplicationStatusChange]:
+    """All status history rows, re-read since the tool commits through its own session."""
+    result = await db_session.scalars(
+        select(ApplicationStatusChange).execution_options(populate_existing=True)
+    )
+    return list(result)
+
+
+async def _assert_status_change_recorded(
+    db_session: AsyncSession, application: Application, status: ApplicationStatus
+) -> None:
+    status_changes = await _get_status_changes(db_session)
+
+    assert [(s.application_id, s.status) for s in status_changes] == [(application.id, status)]
+
+
 async def test_cannot_update_status_of_not_found_application(
     client: Client,
+    db_session: AsyncSession,
 ) -> None:
     """Updating the status of an application that doesn't exist returns an error"""
     result = await _update_application_status(client, uuid.uuid4(), ApplicationStatus.APPLIED)
@@ -76,6 +94,7 @@ async def test_cannot_update_status_of_not_found_application(
     error = _assert_error(result)
 
     assert error["reason"] == "Application not found"
+    assert await _get_status_changes(db_session) == []
 
 
 @pytest.mark.parametrize(
@@ -99,6 +118,7 @@ async def test_application_can_be_transitioned_to_the_next_step(
     assert updated["id"] == str(application.id)
     assert updated["status"] == new_status
     assert (await _refresh(db_session, application)).status == new_status
+    await _assert_status_change_recorded(db_session, application, new_status)
 
 
 @pytest.mark.parametrize("new_status", INACTIVE_STATUSES)
@@ -119,6 +139,7 @@ async def test_application_can_be_transitioned_to_terminal_status(
     assert updated["id"] == str(application.id)
     assert updated["status"] == new_status
     assert (await _refresh(db_session, application)).status == new_status
+    await _assert_status_change_recorded(db_session, application, new_status)
 
 
 @pytest.mark.parametrize("new_status", list(ApplicationStatus))
@@ -138,6 +159,7 @@ async def test_application_cannot_be_transitioned_from_terminal_status(
     error = _assert_error(result)
     assert error["reason"] == f"Cannot transfer application from {current_status} to {new_status}"
     assert (await _refresh(db_session, application)).status == current_status
+    assert await _get_status_changes(db_session) == []
 
 
 @pytest.mark.parametrize(
@@ -163,3 +185,4 @@ async def test_application_cannot_skip_intermediate_steps(
     error = _assert_error(result)
     assert error["reason"] == f"Cannot transfer application from {current_status} to {new_status}"
     assert (await _refresh(db_session, application)).status == current_status
+    assert await _get_status_changes(db_session) == []

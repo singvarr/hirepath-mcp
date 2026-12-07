@@ -1,7 +1,18 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, Index, String, Text, func, text
+from sqlalchemy import (
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hirepath_mcp.applications.constants.application_status import (
@@ -65,3 +76,28 @@ ACTIVE_APPLICATION_UNIQUE_INDEX = next(
     for ix in Application.__table__.indexes
     if ix.name == "uq_applications_user_id_company_role_active"
 )
+
+
+class ApplicationStatusChange(Base):
+    __tablename__ = "application_statuses"
+    __table_args__ = (
+        UniqueConstraint(
+            "application_id", "status", name="uq_application_statuses_application_id_status"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE")
+    )
+    status: Mapped[ApplicationStatus] = mapped_column(
+        Enum(
+            ApplicationStatus,
+            name="application_status_status",
+            native_enum=False,
+            create_constraint=True,
+            length=32,
+            values_callable=lambda e: [m.value for m in e],
+        ),
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

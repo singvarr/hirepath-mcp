@@ -22,6 +22,7 @@ from hirepath_mcp.applications.constants.application_status import (
 from hirepath_mcp.applications.models import (
     ACTIVE_APPLICATION_UNIQUE_INDEX,
     Application,
+    ApplicationStatusChange,
 )
 from hirepath_mcp.db import DialectInsert
 
@@ -87,6 +88,7 @@ class ApplicationService:
                 )
 
             application.status = input.status
+            session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
 
             await session.commit()
             # updated_at is set by the database (onupdate), so it's expired after the commit.
