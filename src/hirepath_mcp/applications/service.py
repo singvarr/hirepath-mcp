@@ -1,3 +1,4 @@
+from statistics import fmean
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -9,6 +10,7 @@ from hirepath_mcp.applications.dto import (
     ApplicationStats,
     CreateApplicationPayload,
     CreateApplicationResponse,
+    PipelineStats,
     UpdateApplicationStatusPayload,
     SearchApplicationsInput,
 )
@@ -119,12 +121,75 @@ class ApplicationService:
             next_cursor=page.next_cursor,
         )
 
-    async def get_pipeline_stats(self) -> MCPResponse[list[ApplicationStats]]:
-        async with self._sessionmaker() as session:
-            result = await session.scalar(
-                select(Application.status, func.count(Application.id).label("count")).group_by(
-                    Application.status
+    async def _get_average_response_time(self) -> float | None:
+        """Average days from applying to the first response (interviewing or rejected).
+
+        Applications still waiting for a response are ignored. Returns None if no application
+        has had a response yet.
+        """
+        # First response per application: an application can be interviewed and later rejected,
+        # only the earlier of the two counts as the response.
+        decisions = (
+            select(
+                ApplicationStatusChange.application_id,
+                func.min(ApplicationStatusChange.created_at).label("decided_at"),
+            )
+            .where(
+                ApplicationStatusChange.status.in_(
+                    (ApplicationStatus.INTERVIEWING, ApplicationStatus.REJECTED)
                 )
             )
+            .group_by(ApplicationStatusChange.application_id)
+            .subquery()
+        )
+        # Only present when the application moved wishlist -> applied.
+        applied_changes = (
+            select(
+                ApplicationStatusChange.application_id,
+                ApplicationStatusChange.created_at.label("applied_at"),
+            )
+            .where(ApplicationStatusChange.status == ApplicationStatus.APPLIED)
+            .subquery()
+        )
 
-            return result
+        stmt = (
+            select(
+                Application.applied_on,
+                applied_changes.c.applied_at,
+                Application.created_at,
+                decisions.c.decided_at,
+            )
+            .join(decisions, decisions.c.application_id == Application.id)
+            .outerjoin(applied_changes, applied_changes.c.application_id == Application.id)
+            .where(Application.user_id == self._user_id)
+        )
+
+        async with self._sessionmaker() as session:
+            rows = (await session.execute(stmt)).all()
+
+        # Day arithmetic is done here rather than in SQL: date functions differ between
+        # Postgres and SQLite (used in tests).
+        response_days = []
+        for applied_on, applied_at, created_at, decided_at in rows:
+            # add_application creates applications as APPLIED, so created_at is the last fallback.
+            applied_date = applied_on or (applied_at or created_at).date()
+            days = (decided_at.date() - applied_date).days
+            # A decision dated before applying means bad data (e.g. applied_on set in the future).
+            if days >= 0:
+                response_days.append(days)
+
+        return fmean(response_days) if response_days else None
+
+    async def get_pipeline_stats(self) -> PipelineStats:
+        async with self._sessionmaker() as session:
+            result = await session.execute(
+                select(Application.status, func.count(Application.id).label("count"))
+                .where(Application.user_id == self._user_id)
+                .group_by(Application.status)
+            )
+            statuses = [ApplicationStats(status=row.status, count=row.count) for row in result]
+
+        return PipelineStats(
+            statuses=statuses,
+            average_response_days=await self._get_average_response_time(),
+        )

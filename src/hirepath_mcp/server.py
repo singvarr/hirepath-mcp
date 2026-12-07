@@ -7,6 +7,7 @@ from uuid import UUID
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.types import ToolAnnotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -14,9 +15,9 @@ from hirepath_mcp.app.dto import MCPResponse
 from hirepath_mcp.applications.service import ApplicationService
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
-    ApplicationStats,
     CreateApplicationPayload,
     CreateApplicationResponse,
+    PipelineStats,
     SearchApplicationsInput,
     UpdateApplicationStatusPayload,
 )
@@ -79,7 +80,7 @@ mcp = MCPServer(
 )
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(idempotent_hint=True))
 async def add_application(
     ctx: Context[AppContext],
     input: CreateApplicationPayload,
@@ -88,7 +89,7 @@ async def add_application(
     return await app.applications.add_application(input)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 async def search_applications(
     ctx: Context[AppContext],
     input: SearchApplicationsInput,
@@ -97,7 +98,7 @@ async def search_applications(
     return await app.applications.search_applications(input)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(destructive_hint=True))
 async def update_application_status(
     ctx: Context[AppContext],
     input: UpdateApplicationStatusPayload,
@@ -106,8 +107,8 @@ async def update_application_status(
     return await app.applications.update_application_status(input)
 
 
-@mcp.tool()
-async def get_pipeline_stats(ctx: Context[AppContext]) -> MCPResponse[list[ApplicationStats]]:
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
     app = ctx.request_context.lifespan_context
     return await app.applications.get_pipeline_stats()
 

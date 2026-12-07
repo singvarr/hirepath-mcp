@@ -34,6 +34,16 @@ class ApplicationStats(BaseModel):
     count: int = Field(description="Application count of each status")
 
 
+class PipelineStats(BaseModel):
+    statuses: list[ApplicationStats] = Field(description="Application count per status")
+    average_response_days: float | None = Field(
+        description=(
+            "Average days from applying to the first response (interviewing or rejected); "
+            "null if no application has had a response yet"
+        )
+    )
+
+
 class ApplicationDetails(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
