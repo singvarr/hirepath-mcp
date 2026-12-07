@@ -1,4 +1,3 @@
-import enum
 import uuid
 from datetime import date, datetime
 from typing import Annotated
@@ -62,16 +61,6 @@ class ApplicationDetails(BaseModel):
 class CreateApplicationResponse(BaseModel):
     is_created: bool
     result: ApplicationDetails
-
-
-class ApplicationSearchField(enum.StrEnum):
-    """Application columns a search may filter on; values are the column names."""
-
-    COMPANY = "company"
-    ROLE = "role"
-    STATUS = "status"
-    APPLIED_ON = "applied_on"
-    CREATED_AT = "created_at"
 
 
 class ApplicationFilters(BaseModel):
