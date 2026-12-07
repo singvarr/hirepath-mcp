@@ -10,7 +10,6 @@ from hirepath_mcp.applications.constants.application_status import (
 )
 from hirepath_mcp.db import Base
 
-
 ACTIVE_APPLICATION_PREDICATE = text(
     "status NOT IN (" + ", ".join(f"'{s.value}'" for s in INACTIVE_STATUSES) + ")"
 )

@@ -14,7 +14,6 @@ _DIALECT_INSERTS: dict[str, DialectInsert] = {
 
 
 def get_dialect_insert(engine: AsyncEngine) -> DialectInsert:
-    """Return the `insert()` construct matching the engine's dialect."""
     try:
         return _DIALECT_INSERTS[engine.dialect.name]
     except KeyError:

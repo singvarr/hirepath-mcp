@@ -32,6 +32,7 @@ log = logging.getLogger("hirepath")
 @dataclass(frozen=True)
 class AppContext:
     """Lifespan state, available in tools as `ctx.request_context.lifespan_context`."""
+
     engine: AsyncEngine
     sessionmaker: async_sessionmaker[AsyncSession]
     user_id: UUID
@@ -94,6 +95,7 @@ async def search_applications(
 ) -> CursorPage[ApplicationDetails]:
     app = ctx.request_context.lifespan_context
     return await app.applications.search_applications(input)
+
 
 @mcp.tool()
 async def update_application_status(

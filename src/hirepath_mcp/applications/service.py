@@ -15,7 +15,10 @@ from hirepath_mcp.applications.dto import (
 from hirepath_mcp.db.apply_filter import apply_filter
 from hirepath_mcp.db.cursor_paginator import CursorPaginator
 from hirepath_mcp.db.models import CursorPage
-from hirepath_mcp.applications.constants.application_status import ApplicationStatus, STATUS_TRANSITIONS
+from hirepath_mcp.applications.constants.application_status import (
+    ApplicationStatus,
+    STATUS_TRANSITIONS,
+)
 from hirepath_mcp.applications.models import (
     ACTIVE_APPLICATION_UNIQUE_INDEX,
     Application,
@@ -76,8 +79,8 @@ class ApplicationService:
                 return ErrorResponse(reason="Application not found")
 
             if (
-                not STATUS_TRANSITIONS[application.status] or
-                input.status not in STATUS_TRANSITIONS[application.status]
+                not STATUS_TRANSITIONS[application.status]
+                or input.status not in STATUS_TRANSITIONS[application.status]
             ):
                 return ErrorResponse(
                     reason=f"Cannot transfer application from {application.status} to {input.status}"

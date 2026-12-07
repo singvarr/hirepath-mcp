@@ -15,6 +15,7 @@ T = TypeVar("T")
 
 class CursorPaginator:
     """Keyset pagination over any ORM entity with `created_at` and `id` columns."""
+
     def __init__(self, session: AsyncSession):
         self._session = session
 
