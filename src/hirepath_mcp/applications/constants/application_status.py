@@ -6,6 +6,7 @@ class ApplicationStatus(enum.StrEnum):
     APPLIED = "applied"
     INTERVIEWING = "interviewing"
     OFFER = "offer"
+    ACCEPTED = "accepted"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
 
@@ -17,7 +18,8 @@ STATUS_TRANSITIONS: dict[ApplicationStatus, tuple[ApplicationStatus, ...] | None
     ApplicationStatus.WISHLIST: (ApplicationStatus.APPLIED, *INACTIVE_STATUSES),
     ApplicationStatus.APPLIED: (ApplicationStatus.INTERVIEWING, *INACTIVE_STATUSES),
     ApplicationStatus.INTERVIEWING: (ApplicationStatus.OFFER, *INACTIVE_STATUSES),
-    ApplicationStatus.OFFER: None,
+    ApplicationStatus.OFFER: (ApplicationStatus.ACCEPTED, *INACTIVE_STATUSES),
+    ApplicationStatus.ACCEPTED: None,
     ApplicationStatus.REJECTED: None,
     ApplicationStatus.WITHDRAWN: None,
 }

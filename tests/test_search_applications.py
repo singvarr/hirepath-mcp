@@ -94,7 +94,7 @@ async def test_filter_by_date_range_is_inclusive(
     await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 12, 1))
     await ApplicationFactory.create_async(user_id=user_id, applied_on=None)
 
-    page = await _search(client, filters={"date_range": ["2026-11-01", "2026-11-30"]})
+    page = await _search(client, filters={"applied_between": ["2026-11-01", "2026-11-30"]})
 
     assert _ids(page) == _expected_ids(on_start, inside, on_end)
 
@@ -136,7 +136,7 @@ async def test_filters_are_combined_with_and(
         filters={
             "company": "acme",
             "statuses": [ApplicationStatus.INTERVIEWING],
-            "date_range": ["2026-11-01", "2026-11-30"],
+            "applied_between": ["2026-11-01", "2026-11-30"],
         },
     )
 
@@ -179,7 +179,7 @@ async def test_filters_apply_across_pages(
     [
         {"statuses": []},
         {"company": "   "},
-        {"date_range": ["2026-11-01"]},
+        {"applied_between": ["2026-11-01"]},
     ],
     ids=["empty-statuses", "blank-company", "half-date-range"],
 )

@@ -15,7 +15,7 @@ CompanyName = Annotated[
 
 
 class CreateApplicationPayload(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
     role: str = Field(min_length=1, max_length=200, description="Job title / role")
@@ -24,6 +24,8 @@ class CreateApplicationPayload(BaseModel):
 
 
 class UpdateApplicationStatusPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: uuid.UUID = Field(description="Application ID")
     status: ApplicationStatus = Field(description="New application status")
 
@@ -66,6 +68,8 @@ class CreateApplicationResponse(BaseModel):
 class ApplicationFilters(BaseModel):
     """Field names match `ApplicationFilterSet` filters; unset (None) fields aren't applied."""
 
+    model_config = ConfigDict(extra="forbid")
+
     company: CompanyName | None = Field(default=None, description="Exact company name")
     applied_between: tuple[date, date] | None = Field(
         default=None,
@@ -77,6 +81,8 @@ class ApplicationFilters(BaseModel):
 
 
 class SearchApplicationsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     filters: ApplicationFilters = Field(
         default_factory=ApplicationFilters,
         description="Filters combined with AND; unset filters aren't applied",

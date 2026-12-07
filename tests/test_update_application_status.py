@@ -20,11 +20,12 @@ ACTIVE_STATUSES = [
     ApplicationStatus.WISHLIST,
     ApplicationStatus.APPLIED,
     ApplicationStatus.INTERVIEWING,
+    ApplicationStatus.OFFER,
 ]
 """Statuses that can still move somewhere."""
 
 TERMINAL_STATUSES = [
-    ApplicationStatus.OFFER,
+    ApplicationStatus.ACCEPTED,
     ApplicationStatus.REJECTED,
     ApplicationStatus.WITHDRAWN,
 ]
@@ -34,6 +35,7 @@ NEXT_STEP_TRANSITIONS = [
     (ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED),
     (ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEWING),
     (ApplicationStatus.INTERVIEWING, ApplicationStatus.OFFER),
+    (ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED),
 ]
 """(current, next) pairs that move an application one step forward in the pipeline."""
 
@@ -167,7 +169,10 @@ async def test_application_cannot_be_transitioned_from_terminal_status(
     [
         (ApplicationStatus.WISHLIST, ApplicationStatus.INTERVIEWING),
         (ApplicationStatus.WISHLIST, ApplicationStatus.OFFER),
+        (ApplicationStatus.WISHLIST, ApplicationStatus.ACCEPTED),
         (ApplicationStatus.APPLIED, ApplicationStatus.OFFER),
+        (ApplicationStatus.APPLIED, ApplicationStatus.ACCEPTED),
+        (ApplicationStatus.INTERVIEWING, ApplicationStatus.ACCEPTED),
     ],
 )
 async def test_application_cannot_skip_intermediate_steps(
