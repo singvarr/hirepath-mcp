@@ -11,6 +11,7 @@ from mcp.types import ToolAnnotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
 from hirepath_mcp.applications.service import ApplicationService
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
@@ -121,6 +122,18 @@ async def update_application_status(
 async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
     app = ctx.request_context.lifespan_context
     return await app.applications.get_pipeline_stats()
+
+
+@mcp.resource(RESOURCE_URI_SCHEMAS["application"], name="get application by id")
+async def get_application(id: UUID):
+    pass
+
+
+@mcp.resource(
+    RESOURCE_URI_SCHEMAS["current_cv"], name="get current CV", mime_type="application/pdf"
+)
+async def get_current_cv():
+    pass
 
 
 def main() -> None:

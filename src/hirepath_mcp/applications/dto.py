@@ -1,10 +1,12 @@
 import uuid
+from abc import ABC
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints, computed_field
 
 from hirepath_mcp.applications.constants.application_status import ApplicationStatus
+from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
 
@@ -50,7 +52,8 @@ class PipelineStats(BaseModel):
     )
 
 
-class ApplicationDetails(BaseModel):
+class ApplicationBase(BaseModel, ABC):
+    """Fields shared by every application DTOs"""
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -63,6 +66,26 @@ class ApplicationDetails(BaseModel):
     applied_on: date | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class ApplicationStatusChangeDetails(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: ApplicationStatus
+    created_at: datetime = Field(description="When the application moved to this status")
+
+
+class ApplicationDetails(ApplicationBase):
+    @computed_field(description="URI of the application resource, with its full status history")
+    @property
+    def resource_link(self) -> str:
+        return RESOURCE_URI_SCHEMAS["application"].format(id=self.id)
+
+
+class ApplicationWithHistory(ApplicationBase):
+    history: list[ApplicationStatusChangeDetails] = Field(
+        description="Status history sorted by creation date"
+    )
 
 
 class CreateApplicationResponse(BaseModel):

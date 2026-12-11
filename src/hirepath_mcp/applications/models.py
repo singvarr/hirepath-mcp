@@ -11,7 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from hirepath_mcp.applications.constants.application_status import (
     INACTIVE_STATUSES,
@@ -60,6 +60,12 @@ class Application(Base):
     url: Mapped[str | None] = mapped_column(String(2048))
     notes: Mapped[str | None] = mapped_column(Text)
     applied_on: Mapped[date | None] = mapped_column(Date, default=None)
+
+    history: Mapped[list["ApplicationStatusChange"]] = relationship(
+        order_by="ApplicationStatusChange.created_at",
+        lazy="raise",
+        passive_deletes=True,
+    )
 
 
 # The partial unique index as declared above: upserts read their ON CONFLICT target from it,

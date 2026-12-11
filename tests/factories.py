@@ -9,6 +9,9 @@ class ApplicationFactory(SQLAlchemyFactory[Application]):
     Builds `Application` rows; bound to a session by the `db_session` fixture for `create_async`.
     """
 
+    # Status history is written by the service, not generated: tests add the rows they need.
+    __set_relationships__ = False
+
     # Timestamps come from the server defaults, like in production.
     # Pass them explicitly when a test needs a known order (e.g. cursor pagination).
     created_at = Ignore()

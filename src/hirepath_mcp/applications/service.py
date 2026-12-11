@@ -4,11 +4,13 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 from mcp.server.mcpserver.exceptions import ToolError
 
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
     ApplicationStats,
+    ApplicationWithHistory,
     CreateApplicationPayload,
     CreateApplicationResponse,
     PipelineStats,
@@ -112,6 +114,22 @@ class ApplicationService:
             await session.refresh(application)
 
         return ApplicationDetails.model_validate(application)
+
+    async def get_application_with_history(self, id: UUID) -> ApplicationWithHistory | None:
+        stmt = (
+            select(Application)
+            .options(selectinload(Application.history))
+            .where(Application.id == id, Application.user_id == self._user_id)
+        )
+
+        async with self._sessionmaker() as session:
+            application = (await session.scalars(stmt)).one_or_none()
+
+            if application:
+                return ApplicationWithHistory.model_validate(application)
+
+            return None
+
 
     async def search_applications(
         self, input: SearchApplicationsInput

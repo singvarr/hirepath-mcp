@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from mcp import Client
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -26,6 +27,14 @@ async def engine() -> AsyncEngine:
         poolclass=StaticPool,
         connect_args={"check_same_thread": False},
     )
+
+    # SQLite ignores foreign keys (and so ON DELETE CASCADE) unless enabled per connection.
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection, _connection_record):  # type: ignore[no-untyped-def]
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     return engine  # the server lifespan disposes it
