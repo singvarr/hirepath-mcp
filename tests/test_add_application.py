@@ -87,7 +87,10 @@ async def test_user_can_apply_if_there_is_inactive_application(
     user_id: uuid.UUID,
     inactive_status: ApplicationStatus,
 ) -> None:
-    """A user can apply to a company if they submitted an application but it was withdrawn or rejected earlier"""
+    """
+    A user can apply to a company if they submitted an application but it was withdrawn or rejected
+    earlier
+    """
     previous_application = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
@@ -126,8 +129,9 @@ async def test_user_can_create_one_active_application_per_company(
     existing_status: ApplicationStatus,
 ) -> None:
     """
-    A user receives information about previously submitted application at the same role if they apply at the second time and their
-    application isn't withdrawn or rejected (an accepted application also counts as active)
+    A user receives information about previously submitted application at the same role if they
+    apply at the second time and their application isn't withdrawn or rejected (an accepted
+    application also counts as active)
     """
     existing = await ApplicationFactory.create_async(
         user_id=user_id,

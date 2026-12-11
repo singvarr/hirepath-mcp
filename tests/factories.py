@@ -5,7 +5,9 @@ from hirepath_mcp.applications.models import Application
 
 
 class ApplicationFactory(SQLAlchemyFactory[Application]):
-    """Builds `Application` rows; bound to a session by the `db_session` fixture for `create_async`."""
+    """
+    Builds `Application` rows; bound to a session by the `db_session` fixture for `create_async`.
+    """
 
     # Timestamps come from the server defaults, like in production.
     # Pass them explicitly when a test needs a known order (e.g. cursor pagination).
