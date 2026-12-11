@@ -13,11 +13,16 @@ dependencies = [
     "mcp[cli]>=2,<3",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
+    "sqlalchemy-filterset>=2.3.0",
     "sqlalchemy[asyncio]>=2.0",
 ]
 
 [project.scripts]
 hirepath-mcp = "hirepath_mcp:main"
+lint = "hirepath_mcp.dev_tasks:lint"
+typecheck = "hirepath_mcp.dev_tasks:typecheck"
+format = "hirepath_mcp.dev_tasks:format"
+test = "hirepath_mcp.dev_tasks:test"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
@@ -30,10 +35,13 @@ dev = [
     "flake8>=7.5.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "debugpy>=1.8.22",
+    "polyfactory>=3.5.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers"
 
 [tool.black]

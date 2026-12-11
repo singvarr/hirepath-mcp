@@ -1,13 +1,15 @@
+import uuid
 from collections.abc import AsyncIterator
 
 import pytest
 from mcp import Client
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from hirepath_mcp import server
 from hirepath_mcp.config import Settings
-from hirepath_mcp.models import Base
+from hirepath_mcp.db.base import Base
+from tests.factories import ApplicationFactory
 
 
 @pytest.fixture
@@ -30,12 +32,35 @@ async def engine() -> AsyncEngine:
 
 
 @pytest.fixture
-async def client(engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Client]:
+async def db_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """A session on the test engine; `ApplicationFactory.create_async()` persists through it."""
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        ApplicationFactory.__async_session__ = session
+        yield session
+
+    ApplicationFactory.__async_session__ = None
+
+
+@pytest.fixture
+def user_id() -> uuid.UUID:
+    """The user the server acts for (stands in for USER_ID from .env)."""
+    return uuid.uuid4()
+
+
+@pytest.fixture
+async def client(
+    engine: AsyncEngine, user_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Client]:
     """An in-process MCP client whose server lifespan uses the in-memory SQLite engine."""
     monkeypatch.setattr(
         server,
         "get_settings",
-        lambda: Settings(postgres_user="test", postgres_password="test", postgres_db="test"),
+        lambda: Settings(
+            postgres_user="test",
+            postgres_password="test",  # pyright: ignore[reportArgumentType]
+            postgres_db="test",
+            user_id=user_id,
+        ),
     )
     monkeypatch.setattr(server, "create_engine", lambda _settings: engine)
 
