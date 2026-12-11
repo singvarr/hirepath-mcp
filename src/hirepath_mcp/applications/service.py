@@ -26,7 +26,7 @@ from hirepath_mcp.applications.models import (
     Application,
     ApplicationStatusChange,
 )
-from hirepath_mcp.db import DialectInsert
+from hirepath_mcp.db.dialect_insert import DialectInsert
 
 
 class ApplicationService:

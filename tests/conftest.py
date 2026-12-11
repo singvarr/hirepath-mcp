@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from hirepath_mcp import server
 from hirepath_mcp.config import Settings
-from hirepath_mcp.db import Base
+from hirepath_mcp.db.base import Base
 from tests.factories import ApplicationFactory
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from hirepath_mcp.applications import models  # noqa: F401  # registers tables on Base.metadata
 from hirepath_mcp.config import get_settings
-from hirepath_mcp.db import Base
+from hirepath_mcp.db.base import Base
 
 config = context.config
 

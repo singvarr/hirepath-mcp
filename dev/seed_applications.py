@@ -26,7 +26,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hirepath_mcp.config import get_settings
-from hirepath_mcp.db import create_engine, create_sessionmaker
+from hirepath_mcp.db.bootstrap import create_engine, create_sessionmaker
 from hirepath_mcp.applications.models import Application, ApplicationStatus
 
 S = ApplicationStatus

@@ -21,7 +21,8 @@ from hirepath_mcp.applications.dto import (
     UpdateApplicationStatusPayload,
 )
 from hirepath_mcp.config import get_settings
-from hirepath_mcp.db import create_engine, create_sessionmaker, get_dialect_insert
+from hirepath_mcp.db.bootstrap import create_engine, create_sessionmaker
+from hirepath_mcp.db.dialect_insert import get_dialect_insert
 from hirepath_mcp.db.models import CursorPage
 
 # stderr only: stdout is reserved for the protocol on stdio
