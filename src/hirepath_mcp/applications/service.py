@@ -1,3 +1,4 @@
+from datetime import datetime
 from statistics import fmean
 from uuid import UUID, uuid4
 
@@ -100,6 +101,10 @@ class ApplicationService:
                 )
 
             application.status = input.status
+
+            if input.status == ApplicationStatus.APPLIED:
+                application.applied_on = datetime.now()
+
             session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
 
             await session.commit()

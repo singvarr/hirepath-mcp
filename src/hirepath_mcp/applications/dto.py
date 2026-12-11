@@ -26,7 +26,6 @@ class CreateApplicationPayload(BaseModel):
         to_lower=True,
     )
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
-    applied_on: date | None = Field(default=None, description="Date the application was submitted")
 
 
 class UpdateApplicationStatusPayload(BaseModel):

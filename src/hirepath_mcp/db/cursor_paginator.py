@@ -1,12 +1,13 @@
 import base64
 import json
 from datetime import datetime
-from typing import Any, Optional, TypeVar
+from typing import Optional, TypeVar
 from uuid import UUID
 
 from sqlalchemy import Select, and_, desc, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hirepath_mcp.db.base import Base
 from hirepath_mcp.db.models import CursorPage
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
 
@@ -36,7 +37,7 @@ class CursorPaginator:
             raise ValueError("Invalid cursor") from exception
 
     @staticmethod
-    def _entity_of(stmt: Select[Any]) -> type:
+    def _entity_of(stmt: Select[Base]) -> type:
         """Infer the ORM model from a statement like `select(Model)`."""
         descriptions = stmt.column_descriptions
         entity = descriptions[0].get("entity") if len(descriptions) == 1 else None
