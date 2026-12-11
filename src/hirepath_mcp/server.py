@@ -80,7 +80,7 @@ mcp = MCPServer(
 )
 
 
-@mcp.tool(annotations=ToolAnnotations(idempotent_hint=True))
+@mcp.tool(annotations=ToolAnnotations(idempotent_hint=True, open_world_hint=False))
 async def add_application(
     ctx: Context[AppContext],
     input: CreateApplicationPayload,
@@ -89,7 +89,10 @@ async def add_application(
     return await app.applications.add_application(input)
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+@mcp.tool(
+    title="Searches user applications",
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False),
+)
 async def search_applications(
     ctx: Context[AppContext],
     input: SearchApplicationsInput,
@@ -98,7 +101,10 @@ async def search_applications(
     return await app.applications.search_applications(input)
 
 
-@mcp.tool(annotations=ToolAnnotations(destructive_hint=True))
+@mcp.tool(
+    title="Updates status of user application",
+    annotations=ToolAnnotations(open_world_hint=False),
+)
 async def update_application_status(
     ctx: Context[AppContext],
     input: UpdateApplicationStatusPayload,
@@ -107,7 +113,10 @@ async def update_application_status(
     return await app.applications.update_application_status(input)
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+@mcp.tool(
+    title="Returns statistics on applications",
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+)
 async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
     app = ctx.request_context.lifespan_context
     return await app.applications.get_pipeline_stats()

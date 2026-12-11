@@ -47,7 +47,7 @@ class ApplicationService:
         stmt = self._insert(Application).values(
             **input.model_dump(),
             id=new_id,
-            status=ApplicationStatus.APPLIED,
+            status=ApplicationStatus.WISHLIST,
             user_id=self._user_id,
         )
         stmt = stmt.on_conflict_do_update(
@@ -62,10 +62,20 @@ class ApplicationService:
 
         async with self._sessionmaker() as session:
             application = (await session.execute(stmt)).scalar_one()
+            is_created = application.id == new_id
+
+            if is_created:
+                session.add(
+                    ApplicationStatusChange(
+                        application_id=application.id,
+                        status=ApplicationStatus.WISHLIST,
+                    )
+                )
+
             await session.commit()
 
         return CreateApplicationResponse(
-            is_created=application.id == new_id,
+            is_created=is_created,
             result=ApplicationDetails.model_validate(application),
         )
 
@@ -111,9 +121,12 @@ class ApplicationService:
             stmt = base_stmt
 
         async with self._sessionmaker() as session:
-            page = await CursorPaginator(session).paginate(
-                stmt, limit=input.limit, cursor=input.cursor
-            )
+            try:
+                page = await CursorPaginator(session).paginate(
+                    stmt, limit=input.limit, cursor=input.cursor
+                )
+            except ValueError:
+                raise ToolError("Failed to decode cursor")
 
         return CursorPage[ApplicationDetails](
             items=[ApplicationDetails.model_validate(item) for item in page.items],

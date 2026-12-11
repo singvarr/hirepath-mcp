@@ -18,7 +18,13 @@ class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
-    role: str = Field(min_length=1, max_length=200, description="Job title / role")
+    role: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Job title / role",
+        strip_whitespace=True,
+        to_lower=True,
+    )
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
     applied_on: date | None = Field(default=None, description="Date the application was submitted")
 
@@ -87,5 +93,10 @@ class SearchApplicationsInput(BaseModel):
         default_factory=ApplicationFilters,
         description="Filters combined with AND; unset filters aren't applied",
     )
-    limit: int = Field(default=DEFAULT_PAGINATION_LIMIT, ge=1, le=MAX_APPLICATIONS_PER_PAGE)
+    limit: int = Field(
+        default=DEFAULT_PAGINATION_LIMIT,
+        ge=1,
+        le=MAX_APPLICATIONS_PER_PAGE,
+        description="Maximum amount of items returned"
+    )
     cursor: str | None = Field(default=None, description="next_cursor from the previous page")
