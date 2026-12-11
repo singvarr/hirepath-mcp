@@ -10,7 +10,7 @@ from hirepath_mcp.applications.constants.application_status import (
     INACTIVE_STATUSES,
     ApplicationStatus,
 )
-from hirepath_mcp.applications.models import Application
+from hirepath_mcp.applications.models import Application, ApplicationStatusChange
 from tests.factories import ApplicationFactory
 
 pytestmark = pytest.mark.anyio
@@ -53,12 +53,31 @@ async def test_create_new_application_in_new_company(
     assert created["company"] == "acme"
     assert created["role"] == "Backend Engineer"
     assert created["url"] == "https://acme.example/jobs/1"
-    assert created["status"] == ApplicationStatus.APPLIED
+    assert created["status"] == ApplicationStatus.WISHLIST
 
     applications = await _get_user_applications(db_session, user_id)
 
     assert len(applications) == 1
     assert str(applications[0].id) == created["id"]
+
+
+async def test_create_application_logs_wishlist_status(
+    client: Client,
+    db_session: AsyncSession,
+) -> None:
+    """Creating an application records the initial wishlist status in its history"""
+    response = await _add_application(client, company="acme", role="Backend Engineer")
+
+    history = list(
+        await db_session.scalars(
+            select(ApplicationStatusChange).where(
+                ApplicationStatusChange.application_id == uuid.UUID(response["result"]["id"])
+            )
+        )
+    )
+
+    assert len(history) == 1
+    assert history[0].status == ApplicationStatus.WISHLIST
 
 
 @pytest.mark.parametrize("inactive_status", INACTIVE_STATUSES)
@@ -80,13 +99,13 @@ async def test_user_can_apply_if_there_is_inactive_application(
 
     assert response["is_created"] is True
     assert response["result"]["id"] != str(previous_application.id)
-    assert response["result"]["status"] == ApplicationStatus.APPLIED
+    assert response["result"]["status"] == ApplicationStatus.WISHLIST
 
     applications = await _get_user_applications(db_session, user_id)
 
     assert len(applications) == 2
     assert sorted(a.status for a in applications) == sorted(
-        [inactive_status, ApplicationStatus.APPLIED],
+        [inactive_status, ApplicationStatus.WISHLIST],
     )
 
 

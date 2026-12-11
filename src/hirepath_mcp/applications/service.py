@@ -184,7 +184,8 @@ class ApplicationService:
         # Postgres and SQLite (used in tests).
         response_days = []
         for applied_on, applied_at, created_at, decided_at in rows:
-            # add_application creates applications as APPLIED, so created_at is the last fallback.
+            # Applications start as WISHLIST and may be moved to APPLIED or skip it entirely, so
+            # created_at is the last fallback when neither applied_on nor the APPLIED change exists.
             applied_date = applied_on or (applied_at or created_at).date()
             days = (decided_at.date() - applied_date).days
             # A decision dated before applying means bad data (e.g. applied_on set in the future).
