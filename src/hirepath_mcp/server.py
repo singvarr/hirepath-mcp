@@ -115,7 +115,7 @@ async def update_application_status(
 
 @mcp.tool(
     title="Returns statistics on applications",
-    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False),
 )
 async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
     app = ctx.request_context.lifespan_context

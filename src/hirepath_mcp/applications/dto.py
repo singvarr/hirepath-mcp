@@ -97,6 +97,6 @@ class SearchApplicationsInput(BaseModel):
         default=DEFAULT_PAGINATION_LIMIT,
         ge=1,
         le=MAX_APPLICATIONS_PER_PAGE,
-        description="Maximum amount of items returned"
+        description="Maximum amount of items returned",
     )
     cursor: str | None = Field(default=None, description="next_cursor from the previous page")
