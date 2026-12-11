@@ -22,7 +22,8 @@ class Settings(BaseSettings):
     db_echo: bool = False
     db_pool_size: int = 5
 
-    # stdio for MCP clients that spawn the server; streamable-http for debugging (attach Inspector by URL)
+    # stdio for MCP clients that spawn the server; streamable-http for debugging (attach Inspector
+    # by URL)
     mcp_transport: Literal["stdio", "streamable-http"] = "stdio"
     mcp_host: str = "127.0.0.1"
     mcp_port: int = 8000
