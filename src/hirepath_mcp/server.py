@@ -81,7 +81,13 @@ mcp = MCPServer(
 )
 
 
-@mcp.tool(annotations=ToolAnnotations(idempotent_hint=True, open_world_hint=False))
+@mcp.tool(
+    annotations=ToolAnnotations(idempotent_hint=True, destructive_hint=False, open_world_hint=False),
+    description=(
+        "Creates a new application in wishlist or returns existing one if the application was"
+        "submitted earlier"
+    )
+)
 async def add_application(
     ctx: Context[AppContext],
     input: CreateApplicationPayload,
@@ -93,6 +99,7 @@ async def add_application(
 @mcp.tool(
     title="Searches user applications",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False),
+    description="Returns paginated list of user applications"
 )
 async def search_applications(
     ctx: Context[AppContext],
@@ -104,6 +111,7 @@ async def search_applications(
 
 @mcp.tool(
     title="Updates status of user application",
+    description="Transits an application to specified status",
     annotations=ToolAnnotations(open_world_hint=False),
 )
 async def update_application_status(
@@ -116,6 +124,7 @@ async def update_application_status(
 
 @mcp.tool(
     title="Returns statistics on applications",
+    description="Returns application breakdown by status and average numbers of days to response",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False),
 )
 async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
