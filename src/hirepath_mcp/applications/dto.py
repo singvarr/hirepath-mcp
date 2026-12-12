@@ -22,8 +22,6 @@ class CreateApplicationPayload(BaseModel):
         min_length=1,
         max_length=200,
         description="Job title / role",
-        strip_whitespace=True,
-        to_lower=True,
     )
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
 

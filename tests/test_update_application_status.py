@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from mcp import Client
@@ -60,7 +60,7 @@ def _unwrap(result: CallToolResult) -> dict[str, Any]:
     """Return the tool's structured payload."""
     assert not result.is_error
     assert result.structured_content is not None
-    return result.structured_content
+    return cast(dict[str, Any], result.structured_content)
 
 
 def _assert_error(result: CallToolResult) -> str:
@@ -257,8 +257,8 @@ async def test_later_transitions_keep_applied_on(
     [s for s in ApplicationStatus if s != ApplicationStatus.WISHLIST],
     ids=lambda s: s.value,
 )
+@pytest.mark.usefixtures("db_session")
 async def test_non_wishlist_status_requires_applied_on(
-    _: AsyncSession,
     user_id: uuid.UUID,
     status: ApplicationStatus,
 ) -> None:

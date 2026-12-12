@@ -1,5 +1,6 @@
 import uuid
 from datetime import date
+from typing import cast
 
 from sqlalchemy import (
     CheckConstraint,
@@ -8,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    Table,
     Text,
     UniqueConstraint,
     text,
@@ -72,7 +74,7 @@ class Application(Base):
 # since Postgres can only infer a partial index from its columns + predicate, not by name.
 ACTIVE_APPLICATION_UNIQUE_INDEX = next(
     ix
-    for ix in Application.__table__.indexes
+    for ix in cast(Table, Application.__table__).indexes
     if ix.name == "uq_applications_user_id_company_role_active"
 )
 

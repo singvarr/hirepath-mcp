@@ -1,5 +1,5 @@
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from mcp import Client
@@ -22,7 +22,7 @@ async def _add_application(client: Client, **payload: Any) -> dict[str, Any]:
 
     assert not result.is_error
     assert result.structured_content is not None
-    return result.structured_content
+    return cast(dict[str, Any], result.structured_content)
 
 
 async def _get_user_applications(db_session: AsyncSession, user_id: uuid.UUID) -> list[Application]:

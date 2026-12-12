@@ -53,7 +53,7 @@ class ApplicationService:
             applied_on=None,
         )
 
-        stmt = stmt.on_conflict_do_update(
+        upsert = stmt.on_conflict_do_update(
             index_elements=list(ACTIVE_APPLICATION_UNIQUE_INDEX.columns),
             index_where=ACTIVE_APPLICATION_UNIQUE_INDEX.dialect_options["postgresql"]["where"],
             # This is no-op DO UPDATE (role already equals excluded.role) exists only so RETURNING
@@ -64,7 +64,7 @@ class ApplicationService:
         ).returning(Application)
 
         async with self._sessionmaker() as session:
-            application = (await session.execute(stmt)).scalar_one()
+            application = (await session.execute(upsert)).scalar_one()
             is_created = application.id == new_id
 
             if is_created:
