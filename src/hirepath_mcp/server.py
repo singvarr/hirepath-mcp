@@ -82,7 +82,11 @@ mcp = MCPServer(
 
 
 @mcp.tool(
-    annotations=ToolAnnotations(idempotent_hint=True, destructive_hint=False, open_world_hint=False),
+    annotations=ToolAnnotations(
+        idempotent_hint=True,
+        destructive_hint=False,
+        open_world_hint=False,
+    ),
     description=(
         "Creates a new application in wishlist or returns existing one if the application was"
         "submitted earlier"
