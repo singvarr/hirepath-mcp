@@ -1,3 +1,5 @@
+from datetime import date
+
 from polyfactory import Ignore
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 
@@ -29,3 +31,9 @@ class ApplicationFactory(SQLAlchemyFactory[Application]):
     @classmethod
     def notes(cls) -> str:
         return cls.__faker__.sentence()
+
+    @classmethod
+    def applied_on(cls) -> date:
+        # Always set: a non-WISHLIST row without it violates the applied_on CHECK constraint.
+        # Pass `applied_on=None` together with `status=WISHLIST` when a test needs no date.
+        return cls.__faker__.date_object()

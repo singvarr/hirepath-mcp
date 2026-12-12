@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 from statistics import fmean
 from uuid import UUID, uuid4
 
@@ -93,26 +93,30 @@ class ApplicationService:
 
             if not application:
                 raise ToolError(
-                    f"Application with id {input.id} not exists. Try to find application using "
+                    f"Application with id {input.id} does not exist. Find the application with the "
                     "search_applications tool"
                 )
 
             available_statuses = STATUS_TRANSITIONS[application.status]
 
             if not available_statuses:
-                raise ToolError(f'Application cannot be transferred from {application.status}')
+                raise ToolError(
+                    f"Cannot move an application out of final status {application.status}"
+                )
             if input.status not in available_statuses:
                 available_statuses_message = ', '.join(available_statuses)
 
                 raise ToolError(
-                    f"Cannot transfer application from {application.status} to {input.status}. "
-                    f"Allowed transition to statuses: {available_statuses_message}"
+                    f"Cannot move application from {application.status} to {input.status}. "
+                    f"Allowed statuses: {available_statuses_message}"
                 )
 
-            application.status = input.status
+            # Every status past WISHLIST needs applied_on, including WISHLIST -> REJECTED/WITHDRAWN
+            # which skips APPLIED; later transitions keep the date already set.
+            if application.status == ApplicationStatus.WISHLIST:
+                application.applied_on = date.today()
 
-            if input.status == ApplicationStatus.APPLIED:
-                application.applied_on = datetime.now()
+            application.status = input.status
 
             session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
 

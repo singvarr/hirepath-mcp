@@ -92,7 +92,9 @@ async def test_filter_by_date_range_is_inclusive(
     on_end = await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 11, 30))
     await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 10, 31))
     await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 12, 1))
-    await ApplicationFactory.create_async(user_id=user_id, applied_on=None)
+    await ApplicationFactory.create_async(
+        user_id=user_id, status=ApplicationStatus.WISHLIST, applied_on=None
+    )
 
     page = await _search(client, filters={"applied_between": ["2026-11-01", "2026-11-30"]})
 

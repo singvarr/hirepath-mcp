@@ -2,6 +2,7 @@ import uuid
 from datetime import date
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     Enum,
     ForeignKey,
@@ -28,6 +29,11 @@ class Application(Base):
     __tablename__ = "applications"
     __table_args__ = (
         Index("ix_cursor_key", "created_at", "id"),
+        # Leaving WISHLIST stamps applied_on; only a WISHLIST row may be without that date.
+        CheckConstraint(
+            f"status = '{ApplicationStatus.WISHLIST.value}' OR applied_on IS NOT NULL",
+            name="applied_on_required_unless_wishlist",
+        ),
         # Partial unique index: one active application per (user, company, role).
         Index(
             "uq_applications_user_id_company_role_active",
