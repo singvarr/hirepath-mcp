@@ -50,7 +50,9 @@ class ApplicationService:
             id=new_id,
             status=ApplicationStatus.WISHLIST,
             user_id=self._user_id,
+            applied_on=None,
         )
+
         stmt = stmt.on_conflict_do_update(
             index_elements=list(ACTIVE_APPLICATION_UNIQUE_INDEX.columns),
             index_where=ACTIVE_APPLICATION_UNIQUE_INDEX.dialect_options["postgresql"]["where"],
@@ -90,14 +92,21 @@ class ApplicationService:
             )
 
             if not application:
-                raise ToolError("Application not found")
-
-            if (
-                not STATUS_TRANSITIONS[application.status]
-                or input.status not in STATUS_TRANSITIONS[application.status]
-            ):
                 raise ToolError(
-                    f"Cannot transfer application from {application.status} to {input.status}"
+                    f"Application with id {input.id} not exists. Try to find application using "
+                    "search_applications tool"
+                )
+
+            available_statuses = STATUS_TRANSITIONS[application.status]
+
+            if not available_statuses:
+                raise ToolError(f'Application cannot be transferred from {application.status}')
+            if input.status not in available_statuses:
+                available_statuses_message = ', '.join(available_statuses)
+
+                raise ToolError(
+                    f"Cannot transfer application from {application.status} to {input.status}. "
+                    f"Allowed transition to statuses: {available_statuses_message}"
                 )
 
             application.status = input.status
@@ -108,7 +117,6 @@ class ApplicationService:
             session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
 
             await session.commit()
-            # updated_at is set by the database (onupdate), so it's expired after the commit.
             await session.refresh(application)
 
         return ApplicationDetails.model_validate(application)
@@ -131,7 +139,7 @@ class ApplicationService:
                     stmt, limit=input.limit, cursor=input.cursor
                 )
             except ValueError:
-                raise ToolError("Failed to decode cursor")
+                raise ToolError("Failed to decode cursor. Attempt to search without cursor")
 
         return CursorPage[ApplicationDetails](
             items=[ApplicationDetails.model_validate(item) for item in page.items],
