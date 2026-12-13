@@ -50,7 +50,13 @@ class UpdateApplicationStatusPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: uuid.UUID = Field(description="Application ID")
-    status: ApplicationStatus = Field(description="New application status")
+    status: Literal[
+        ApplicationStatus.INTERVIEWING,
+        ApplicationStatus.OFFER,
+        ApplicationStatus.ACCEPTED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    ] = Field(description="New application status")
 
 
 class ApplicationStats(BaseModel):

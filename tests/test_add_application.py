@@ -69,7 +69,7 @@ async def test_create_new_application_in_new_company(
     response = await _add_application(
         client,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         url="https://acme.example/jobs/1",
     )
 
@@ -77,7 +77,7 @@ async def test_create_new_application_in_new_company(
     created = response["result"]
     assert created["user_id"] == str(user_id)
     assert created["company"] == "acme"
-    assert created["role"] == "Backend Engineer"
+    assert created["role"] == "backend engineer"
     assert created["url"] == "https://acme.example/jobs/1"
     assert created["status"] == ApplicationStatus.WISHLIST
 
@@ -92,7 +92,7 @@ async def test_create_application_logs_wishlist_status(
     db_session: AsyncSession,
 ) -> None:
     """Creating an application records the initial wishlist status in its history"""
-    response = await _add_application(client, company="acme", role="Backend Engineer")
+    response = await _add_application(client, company="acme", role="backend engineer")
 
     history = list(
         await db_session.scalars(
@@ -120,11 +120,11 @@ async def test_user_can_apply_if_there_is_inactive_application(
     previous_application = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=inactive_status,
     )
 
-    response = await _add_application(client, company="acme", role="Backend Engineer")
+    response = await _add_application(client, company="acme", role="backend engineer")
 
     assert response["is_created"] is True
     assert response["result"]["id"] != str(previous_application.id)
@@ -162,11 +162,11 @@ async def test_user_can_create_one_active_application_per_company(
     existing = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=existing_status,
     )
 
-    response = await _add_application(client, company="acme", role="Backend Engineer")
+    response = await _add_application(client, company="acme", role="backend engineer")
 
     assert response["is_created"] is False
     assert response["result"]["id"] == str(existing.id)
@@ -189,20 +189,20 @@ async def test_user_can_apply_to_same_company_on_different_roles(
     existing = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.APPLIED,
     )
 
-    response = await _add_application(client, company="acme", role="Frontend Engineer")
+    response = await _add_application(client, company="acme", role="frontend engineer")
 
     assert response["is_created"] is True
     assert response["result"]["id"] != str(existing.id)
-    assert response["result"]["role"] == "Frontend Engineer"
+    assert response["result"]["role"] == "frontend engineer"
 
     applications = await _get_user_applications(db_session, user_id)
 
     assert len(applications) == 2
-    assert sorted(a.role for a in applications) == ["Backend Engineer", "Frontend Engineer"]
+    assert sorted(a.role for a in applications) == ["backend engineer", "frontend engineer"]
 
 
 async def test_company_name_normalized(
@@ -211,7 +211,7 @@ async def test_company_name_normalized(
     user_id: uuid.UUID,
 ) -> None:
     """A company name is normalized when a user submits an application"""
-    response = await _add_application(client, company="  ACME Corp  ", role="Backend Engineer")
+    response = await _add_application(client, company="  ACME Corp  ", role="backend engineer")
 
     assert response["is_created"] is True
     assert response["result"]["company"] == "acme corp"
@@ -232,7 +232,7 @@ async def test_create_applied_application(
     response = await _add_application(
         client,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.APPLIED,
         applied_on=applied_on.isoformat(),
     )
@@ -257,7 +257,7 @@ async def test_create_applied_application_defaults_applied_on_to_today(
 ) -> None:
     """An applied application added without applied_on is dated today"""
     response = await _add_application(
-        client, company="acme", role="Backend Engineer", status=ApplicationStatus.APPLIED
+        client, company="acme", role="backend engineer", status=ApplicationStatus.APPLIED
     )
 
     assert response["result"]["applied_on"] == date.today().isoformat()
@@ -265,7 +265,7 @@ async def test_create_applied_application_defaults_applied_on_to_today(
 
 async def test_wishlist_application_has_no_applied_on(client: Client) -> None:
     """A wishlist application isn't dated until it leaves wishlist"""
-    response = await _add_application(client, company="acme", role="Backend Engineer")
+    response = await _add_application(client, company="acme", role="backend engineer")
 
     assert response["result"]["status"] == ApplicationStatus.WISHLIST
     assert response["result"]["applied_on"] is None
@@ -285,7 +285,7 @@ async def test_applying_moves_wishlist_application_to_applied(
     wishlist = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.WISHLIST,
         applied_on=None,
     )
@@ -293,7 +293,7 @@ async def test_applying_moves_wishlist_application_to_applied(
     if applied_on is not None:
         payload["applied_on"] = applied_on.isoformat()
 
-    response = await _add_application(client, company="acme", role="Backend Engineer", **payload)
+    response = await _add_application(client, company="acme", role="backend engineer", **payload)
 
     expected_applied_on = applied_on or date.today()
     assert response["is_created"] is False
@@ -324,7 +324,7 @@ async def test_applying_again_returns_existing_application_unchanged(
     existing = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=existing_status,
         applied_on=date(2026, 10, 1),
     )
@@ -332,7 +332,7 @@ async def test_applying_again_returns_existing_application_unchanged(
     response = await _add_application(
         client,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.APPLIED,
         applied_on="2026-11-01",
     )
@@ -359,12 +359,12 @@ async def test_adding_to_wishlist_again_records_no_status_change(
     await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.WISHLIST,
         applied_on=None,
     )
 
-    response = await _add_application(client, company="acme", role="Backend Engineer")
+    response = await _add_application(client, company="acme", role="backend engineer")
 
     assert response["is_created"] is False
     assert await _get_status_changes(db_session) == []
@@ -381,12 +381,12 @@ async def test_applying_after_inactive_application_creates_new_one(
     previous = await ApplicationFactory.create_async(
         user_id=user_id,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=inactive_status,
     )
 
     response = await _add_application(
-        client, company="acme", role="Backend Engineer", status=ApplicationStatus.APPLIED
+        client, company="acme", role="backend engineer", status=ApplicationStatus.APPLIED
     )
 
     assert response["is_created"] is True
@@ -409,7 +409,7 @@ async def test_applied_on_is_rejected_for_wishlist(
     result = await _call_add_application(
         client,
         company="acme",
-        role="Backend Engineer",
+        role="backend engineer",
         status=ApplicationStatus.WISHLIST,
         applied_on="2026-11-01",
     )
@@ -440,7 +440,7 @@ async def test_application_can_only_be_added_as_wishlist_or_applied(
 ) -> None:
     """An application starts in wishlist or applied; later statuses go through status updates"""
     result = await _call_add_application(
-        client, company="acme", role="Backend Engineer", status=status
+        client, company="acme", role="backend engineer", status=status
     )
 
     assert result.is_error

@@ -20,12 +20,11 @@ from tests.factories import ApplicationFactory
 pytestmark = pytest.mark.anyio
 
 ACTIVE_STATUSES = [
-    ApplicationStatus.WISHLIST,
     ApplicationStatus.APPLIED,
     ApplicationStatus.INTERVIEWING,
     ApplicationStatus.OFFER,
 ]
-"""Statuses that can still move somewhere."""
+"""Statuses that can still move somewhere through a status update."""
 
 TERMINAL_STATUSES = [
     ApplicationStatus.ACCEPTED,
@@ -34,8 +33,14 @@ TERMINAL_STATUSES = [
 ]
 """Statuses with no outgoing transitions."""
 
+TARGET_STATUSES = [
+    ApplicationStatus.INTERVIEWING,
+    ApplicationStatus.OFFER,
+    *TERMINAL_STATUSES,
+]
+"""Statuses the tool accepts as the new status."""
+
 NEXT_STEP_TRANSITIONS = [
-    (ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED),
     (ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEWING),
     (ApplicationStatus.INTERVIEWING, ApplicationStatus.OFFER),
     (ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED),
@@ -103,7 +108,9 @@ async def test_cannot_update_status_of_not_found_application(
     """Updating the status of an application that doesn't exist returns an error"""
     application_id = uuid.uuid4()
 
-    result = await _update_application_status(client, application_id, ApplicationStatus.APPLIED)
+    result = await _update_application_status(
+        client, application_id, ApplicationStatus.INTERVIEWING
+    )
 
     assert _assert_error(result) == (
         f"Application with id {application_id} does not exist. Find the application with the "
@@ -157,7 +164,7 @@ async def test_application_can_be_transitioned_to_terminal_status(
     await _assert_status_change_recorded(db_session, application, new_status)
 
 
-@pytest.mark.parametrize("new_status", list(ApplicationStatus))
+@pytest.mark.parametrize("new_status", TARGET_STATUSES)
 @pytest.mark.parametrize("current_status", TERMINAL_STATUSES)
 async def test_application_cannot_be_transitioned_from_terminal_status(
     client: Client,
@@ -181,9 +188,6 @@ async def test_application_cannot_be_transitioned_from_terminal_status(
 @pytest.mark.parametrize(
     ("current_status", "new_status"),
     [
-        (ApplicationStatus.WISHLIST, ApplicationStatus.INTERVIEWING),
-        (ApplicationStatus.WISHLIST, ApplicationStatus.OFFER),
-        (ApplicationStatus.WISHLIST, ApplicationStatus.ACCEPTED),
         (ApplicationStatus.APPLIED, ApplicationStatus.OFFER),
         (ApplicationStatus.APPLIED, ApplicationStatus.ACCEPTED),
         (ApplicationStatus.INTERVIEWING, ApplicationStatus.ACCEPTED),
@@ -211,24 +215,51 @@ async def test_application_cannot_skip_intermediate_steps(
     assert await _get_status_changes(db_session) == []
 
 
-@pytest.mark.parametrize(
-    "new_status", [ApplicationStatus.APPLIED, *INACTIVE_STATUSES], ids=lambda s: s.value
-)
-async def test_leaving_wishlist_sets_applied_on(
+@pytest.mark.parametrize("new_status", TARGET_STATUSES, ids=lambda s: s.value)
+async def test_wishlist_application_cannot_be_updated(
     client: Client,
     db_session: AsyncSession,
     user_id: uuid.UUID,
     new_status: ApplicationStatus,
 ) -> None:
-    """Any move out of wishlist, even one that skips applied, stamps today's date as applied_on"""
+    """A wishlist application leaves the wishlist through add_application, not a status update"""
     application = await ApplicationFactory.create_async(
         user_id=user_id, status=ApplicationStatus.WISHLIST, applied_on=None
     )
 
     result = await _update_application_status(client, application.id, new_status)
 
-    assert _unwrap(result)["applied_on"] == date.today().isoformat()
-    assert (await _refresh(db_session, application)).applied_on == date.today()
+    assert _assert_error(result) == (
+        "Cannot update the status of a wishlist application. Mark it applied with "
+        "the add_application tool"
+    )
+    refreshed = await _refresh(db_session, application)
+    assert refreshed.status == ApplicationStatus.WISHLIST
+    assert refreshed.applied_on is None
+    assert await _get_status_changes(db_session) == []
+
+
+@pytest.mark.parametrize(
+    "new_status", [ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED], ids=lambda s: s.value
+)
+async def test_cannot_update_to_wishlist_or_applied(
+    client: Client,
+    db_session: AsyncSession,
+    user_id: uuid.UUID,
+    new_status: ApplicationStatus,
+) -> None:
+    """Wishlist and applied aren't accepted as the new status"""
+    application = await ApplicationFactory.create_async(
+        user_id=user_id, status=ApplicationStatus.APPLIED
+    )
+
+    result = await _update_application_status(client, application.id, new_status)
+
+    assert result.is_error
+    assert isinstance(result.content[0], TextContent)
+    assert "input.status" in result.content[0].text
+    assert (await _refresh(db_session, application)).status == ApplicationStatus.APPLIED
+    assert await _get_status_changes(db_session) == []
 
 
 async def test_applied_on_is_not_accepted(
@@ -237,8 +268,9 @@ async def test_applied_on_is_not_accepted(
     user_id: uuid.UUID,
 ) -> None:
     """applied_on is set when an application is added, not when its status is updated"""
+    applied_on = date(2026, 11, 1)
     application = await ApplicationFactory.create_async(
-        user_id=user_id, status=ApplicationStatus.WISHLIST, applied_on=None
+        user_id=user_id, status=ApplicationStatus.APPLIED, applied_on=applied_on
     )
 
     result = await client.call_tool(
@@ -246,8 +278,8 @@ async def test_applied_on_is_not_accepted(
         {
             "input": {
                 "id": str(application.id),
-                "status": ApplicationStatus.APPLIED,
-                "applied_on": "2026-11-01",
+                "status": ApplicationStatus.INTERVIEWING,
+                "applied_on": "2026-12-01",
             }
         },
     )
@@ -256,8 +288,8 @@ async def test_applied_on_is_not_accepted(
     assert isinstance(result.content[0], TextContent)
     assert "input.applied_on" in result.content[0].text
     refreshed = await _refresh(db_session, application)
-    assert refreshed.status == ApplicationStatus.WISHLIST
-    assert refreshed.applied_on is None
+    assert refreshed.status == ApplicationStatus.APPLIED
+    assert refreshed.applied_on == applied_on
     assert await _get_status_changes(db_session) == []
 
 

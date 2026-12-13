@@ -115,7 +115,10 @@ async def search_applications(
 
 @mcp.tool(
     title="Updates status of user application",
-    description="Transits an application to specified status by application id",
+    description=(
+        "Transits an applied application to specified status by application id. Wishlist "
+        "applications are marked applied with add_application"
+    ),
     annotations=ToolAnnotations(open_world_hint=False),
 )
 async def update_application_status(

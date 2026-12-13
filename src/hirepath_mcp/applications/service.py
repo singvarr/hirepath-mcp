@@ -114,6 +114,12 @@ class ApplicationService:
                     "search_applications tool"
                 )
 
+            if application.status == ApplicationStatus.WISHLIST:
+                raise ToolError(
+                    "Cannot update the status of a wishlist application. Mark it applied with "
+                    "the add_application tool"
+                )
+
             available_statuses = STATUS_TRANSITIONS[application.status]
 
             if not available_statuses:
@@ -127,11 +133,6 @@ class ApplicationService:
                     f"Cannot move application from {application.status} to {input.status}. "
                     f"Allowed statuses: {available_statuses_message}"
                 )
-
-            # Every status past WISHLIST needs applied_on, including WISHLIST -> REJECTED/WITHDRAWN
-            # which skips APPLIED; later transitions keep the date already set.
-            if application.status == ApplicationStatus.WISHLIST:
-                application.applied_on = date.today()
 
             application.status = input.status
 
