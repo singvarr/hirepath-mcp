@@ -103,6 +103,7 @@ class ApplicationService:
         self,
         input: UpdateApplicationStatusPayload,
     ) -> ApplicationDetails:
+        # TODO: allow to close wishlist item
         async with self._sessionmaker() as session:
             application = await session.scalar(
                 select(Application).where(Application.id == input.id)
