@@ -13,13 +13,17 @@ CompanyName = Annotated[
 ]
 """A company name as stored: stripped and lowercased, so lookups match regardless of case."""
 
+RoleName = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=200)
+]
+"""A job title / role as stored: stripped and lowercased."""
+
 
 class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
-    role: str = Annotated[str, StringConstraints(to_lower=True, max_length=200, min_length=1)]
-    """Job title / role"""
+    role: RoleName = Field(description="Job title / role")
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
     status: Literal[ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED] = Field(
         default=ApplicationStatus.WISHLIST,
