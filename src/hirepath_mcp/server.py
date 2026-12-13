@@ -41,7 +41,7 @@ class AppContext:
 
 
 @asynccontextmanager
-async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
+async def lifespan(_: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     settings = get_settings()
     engine = create_engine(settings)
     try:

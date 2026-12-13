@@ -1,8 +1,8 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints, model_validator
 
 from hirepath_mcp.applications.constants.application_status import ApplicationStatus
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
@@ -31,6 +31,21 @@ class UpdateApplicationStatusPayload(BaseModel):
 
     id: uuid.UUID = Field(description="Application ID")
     status: ApplicationStatus = Field(description="New application status")
+    applied_on: date | None = Field(
+        default=None,
+        description=(
+            "Date the application was submitted; only for the applied status, defaults to today"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _applied_on_only_for_applied(self) -> Self:
+        if self.applied_on and self.status != ApplicationStatus.APPLIED:
+            raise ValueError(
+                f"applied_on can only be set with status {ApplicationStatus.APPLIED}, "
+                f"not {self.status}"
+            )
+        return self
 
 
 class ApplicationStats(BaseModel):

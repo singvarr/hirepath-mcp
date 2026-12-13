@@ -111,9 +111,12 @@ class ApplicationService:
                     f"Allowed statuses: {available_statuses_message}"
                 )
 
-            # Every status past WISHLIST needs applied_on, including WISHLIST -> REJECTED/WITHDRAWN
-            # which skips APPLIED; later transitions keep the date already set.
-            if application.status == ApplicationStatus.WISHLIST:
+            # Every status past WISHLIST needs applied_on. APPLIED takes the caller's date or today;
+            # WISHLIST -> REJECTED/WITHDRAWN skips APPLIED, so it is stamped with today. Later
+            # transitions keep the date already set.
+            if input.status == ApplicationStatus.APPLIED:
+                application.applied_on = input.applied_on or date.today()
+            elif application.status == ApplicationStatus.WISHLIST:
                 application.applied_on = date.today()
 
             application.status = input.status
