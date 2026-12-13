@@ -121,14 +121,14 @@ class ApplicationService:
                     "the add_application tool"
                 )
 
-            available_statuses = (s.value for s in STATUS_TRANSITIONS[application.status])
+            available_statuses = STATUS_TRANSITIONS[application.status]
 
             if not available_statuses:
                 raise ToolError(
                     f"Cannot move an application out of final status {application.status}"
                 )
             if input.status not in available_statuses:
-                available_statuses_message = ", ".join(available_statuses)
+                available_statuses_message = ", ".join(s.value for s in available_statuses)
 
                 raise ToolError(
                     f"Cannot move application from {application.status} to {input.status}. "
