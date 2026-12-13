@@ -1,6 +1,7 @@
 {
+  "version": "0.2.0",
   "configurations": [
-  {
+    {
       "name": "Debug tests",
       "type": "debugpy",
       "request": "launch",
@@ -8,6 +9,16 @@
       "args": ["-x", "tests"],
       "justMyCode": false,
       "console": "integratedTerminal"
+    },
+    {
+      "name": "hirepath (HTTP)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "hirepath_mcp",
+      "cwd": "${workspaceFolder}",
+      "env": { "MCP_TRANSPORT": "streamable-http" },
+      // "preLaunchTask": "db: up",
+      "justMyCode": false
     }
   ]
 }
