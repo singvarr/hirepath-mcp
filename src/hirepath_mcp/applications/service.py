@@ -120,7 +120,7 @@ class ApplicationService:
                     "the add_application tool"
                 )
 
-            available_statuses = STATUS_TRANSITIONS[application.status]
+            available_statuses = (s.value for s in STATUS_TRANSITIONS[application.status])
 
             if not available_statuses:
                 raise ToolError(
