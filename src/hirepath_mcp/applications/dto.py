@@ -18,11 +18,15 @@ class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
-    role: str = Field(
-        min_length=1,
-        max_length=200,
-        description="Job title / role",
-    )
+    role: str = Annotated[
+        str,
+        StringConstraints(
+            to_lower=True,
+            max_length=200,
+            min_length=1,
+            description="Job title / role",
+        ),
+    ]
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
 
 

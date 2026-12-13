@@ -88,8 +88,8 @@ mcp = MCPServer(
         open_world_hint=False,
     ),
     description=(
-        "Creates a new application in wishlist or returns existing one if the application was"
-        "submitted earlier"
+        "Creates a new application in wishlist or returns existing one if the application was "
+        "submitted earlier."
     )
 )
 async def add_application(
@@ -103,7 +103,7 @@ async def add_application(
 @mcp.tool(
     title="Searches user applications",
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False),
-    description="Returns paginated list of user applications"
+    description="Returns paginated list of user applications. Has filtering capabilities",
 )
 async def search_applications(
     ctx: Context[AppContext],
@@ -115,7 +115,7 @@ async def search_applications(
 
 @mcp.tool(
     title="Updates status of user application",
-    description="Transits an application to specified status",
+    description="Transits an application to specified status by application id",
     annotations=ToolAnnotations(open_world_hint=False),
 )
 async def update_application_status(
