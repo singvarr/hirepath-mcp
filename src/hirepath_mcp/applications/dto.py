@@ -18,15 +18,8 @@ class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
-    role: str = Annotated[
-        str,
-        StringConstraints(
-            to_lower=True,
-            max_length=200,
-            min_length=1,
-            description="Job title / role",
-        ),
-    ]
+    role: str = Annotated[str, StringConstraints(to_lower=True, max_length=200, min_length=1)]
+    """Job title / role"""
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
 
 
@@ -92,7 +85,10 @@ class ApplicationFilters(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    company: CompanyName | None = Field(default=None, description="Exact company name")
+    company: CompanyName | None = Field(
+        default=None,
+        description="Searches by partial match of company name",
+    )
     applied_between: tuple[date, date] | None = Field(
         default=None,
         description="Inclusive (from, to) range of the date the application was submitted",
