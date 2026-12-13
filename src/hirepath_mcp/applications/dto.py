@@ -1,12 +1,10 @@
 import uuid
-from abc import ABC
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints, computed_field
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints, model_validator
 
 from hirepath_mcp.applications.constants.application_status import ApplicationStatus
-from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
 
@@ -15,26 +13,50 @@ CompanyName = Annotated[
 ]
 """A company name as stored: stripped and lowercased, so lookups match regardless of case."""
 
+RoleName = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=200)
+]
+"""A job title / role as stored: stripped and lowercased."""
+
 
 class CreateApplicationPayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     company: CompanyName = Field(description="Company name")
-    role: str = Field(
-        min_length=1,
-        max_length=200,
-        description="Job title / role",
-        strip_whitespace=True,
-        to_lower=True,
-    )
+    role: RoleName = Field(description="Job title / role")
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
+    status: Literal[ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED] = Field(
+        default=ApplicationStatus.WISHLIST,
+        description="Initial application status",
+    )
+    applied_on: date | None = Field(
+        default=None,
+        description=(
+            "Date the application was submitted; only for the applied status, defaults to today"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _applied_on_only_for_applied(self) -> Self:
+        if self.applied_on and self.status != ApplicationStatus.APPLIED:
+            raise ValueError(
+                f"applied_on can only be set with status {ApplicationStatus.APPLIED}, "
+                f"not {self.status}"
+            )
+        return self
 
 
 class UpdateApplicationStatusPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: uuid.UUID = Field(description="Application ID")
-    status: ApplicationStatus = Field(description="New application status")
+    status: Literal[
+        ApplicationStatus.INTERVIEWING,
+        ApplicationStatus.OFFER,
+        ApplicationStatus.ACCEPTED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    ] = Field(description="New application status")
 
 
 class ApplicationStats(BaseModel):
@@ -98,7 +120,10 @@ class ApplicationFilters(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    company: CompanyName | None = Field(default=None, description="Exact company name")
+    company: CompanyName | None = Field(
+        default=None,
+        description="Searches by partial match of company name",
+    )
     applied_between: tuple[date, date] | None = Field(
         default=None,
         description="Inclusive (from, to) range of the date the application was submitted",

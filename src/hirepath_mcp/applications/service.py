@@ -1,26 +1,26 @@
-from datetime import datetime
+from datetime import date
 from statistics import fmean
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import selectinload
 from mcp.server.mcpserver.exceptions import ToolError
 
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
     ApplicationStats,
-    ApplicationWithHistory,
     CreateApplicationPayload,
     CreateApplicationResponse,
     PipelineStats,
     UpdateApplicationStatusPayload,
     SearchApplicationsInput,
+    ApplicationWithHistory,
 )
 from hirepath_mcp.db.cursor_paginator import CursorPaginator
 from hirepath_mcp.db.models import CursorPage
 from hirepath_mcp.applications.constants.application_status import (
     ApplicationStatus,
+    INACTIVE_STATUSES,
     STATUS_TRANSITIONS,
 )
 from hirepath_mcp.applications.filters import ApplicationFilterSet
@@ -44,77 +44,6 @@ class ApplicationService:
 
         self._user_id = user_id
 
-    async def add_application(self, input: CreateApplicationPayload) -> CreateApplicationResponse:
-        new_id = uuid4()
-
-        stmt = self._insert(Application).values(
-            **input.model_dump(),
-            id=new_id,
-            status=ApplicationStatus.WISHLIST,
-            user_id=self._user_id,
-        )
-        stmt = stmt.on_conflict_do_update(
-            index_elements=list(ACTIVE_APPLICATION_UNIQUE_INDEX.columns),
-            index_where=ACTIVE_APPLICATION_UNIQUE_INDEX.dialect_options["postgresql"]["where"],
-            # This is no-op DO UPDATE (role already equals excluded.role) exists only so RETURNING
-            # yields the conflicting row in the same atomic statement: no follow-up SELECT, no
-            # TOCTOU window. onupdate (updated_at) is not applied to ON CONFLICT updates, so the row
-            # comes back unchanged.
-            set_={"role": stmt.excluded.role},
-        ).returning(Application)
-
-        async with self._sessionmaker() as session:
-            application = (await session.execute(stmt)).scalar_one()
-            is_created = application.id == new_id
-
-            if is_created:
-                session.add(
-                    ApplicationStatusChange(
-                        application_id=application.id,
-                        status=ApplicationStatus.WISHLIST,
-                    )
-                )
-
-            await session.commit()
-
-        return CreateApplicationResponse(
-            is_created=is_created,
-            result=ApplicationDetails.model_validate(application),
-        )
-
-    async def update_application_status(
-        self,
-        input: UpdateApplicationStatusPayload,
-    ) -> ApplicationDetails:
-        async with self._sessionmaker() as session:
-            application = await session.scalar(
-                select(Application).where(Application.id == input.id)
-            )
-
-            if not application:
-                raise ToolError("Application not found")
-
-            if (
-                not STATUS_TRANSITIONS[application.status]
-                or input.status not in STATUS_TRANSITIONS[application.status]
-            ):
-                raise ToolError(
-                    f"Cannot transfer application from {application.status} to {input.status}"
-                )
-
-            application.status = input.status
-
-            if input.status == ApplicationStatus.APPLIED:
-                application.applied_on = datetime.now()
-
-            session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
-
-            await session.commit()
-            # updated_at is set by the database (onupdate), so it's expired after the commit.
-            await session.refresh(application)
-
-        return ApplicationDetails.model_validate(application)
-
     async def get_application_with_history(self, id: UUID) -> ApplicationWithHistory | None:
         stmt = (
             select(Application)
@@ -130,6 +59,106 @@ class ApplicationService:
 
             return None
 
+    async def add_application(self, input: CreateApplicationPayload) -> CreateApplicationResponse:
+        new_id = uuid4()
+        applied_on = (
+            (input.applied_on or date.today())
+            if input.status == ApplicationStatus.APPLIED
+            else None
+        )
+
+        stmt = self._insert(Application).values(
+            **input.model_dump(exclude={"applied_on"}),
+            id=new_id,
+            user_id=self._user_id,
+            applied_on=applied_on,
+        )
+
+        upsert = stmt.on_conflict_do_update(
+            index_elements=list(ACTIVE_APPLICATION_UNIQUE_INDEX.columns),
+            index_where=ACTIVE_APPLICATION_UNIQUE_INDEX.dialect_options["postgresql"]["where"],
+            set_={
+                "status": stmt.excluded.status,
+                "applied_on": stmt.excluded.applied_on,
+                "updated_at": func.now(),
+            },
+            where=(Application.status == ApplicationStatus.WISHLIST)
+            & (stmt.excluded.status != ApplicationStatus.WISHLIST),
+        ).returning(Application)
+
+        async with self._sessionmaker() as session:
+            application = (await session.execute(upsert)).scalar_one_or_none()
+
+            if application is None:
+                existing = await session.scalar(
+                    select(Application).where(
+                        Application.user_id == self._user_id,
+                        Application.company == input.company,
+                        Application.role == input.role,
+                        Application.status.not_in(INACTIVE_STATUSES),
+                    )
+                )
+                await session.commit()
+
+                return CreateApplicationResponse(
+                    is_created=False,
+                    result=ApplicationDetails.model_validate(existing),
+                )
+
+            # A returned row was either inserted with input.status or moved to it from WISHLIST.
+            session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
+
+            await session.commit()
+
+        return CreateApplicationResponse(
+            is_created=application.id == new_id,
+            result=ApplicationDetails.model_validate(application),
+        )
+
+    async def update_application_status(
+        self,
+        input: UpdateApplicationStatusPayload,
+    ) -> ApplicationDetails:
+        # TODO: allow to close wishlist item
+        async with self._sessionmaker() as session:
+            application = await session.scalar(
+                select(Application).where(Application.id == input.id)
+            )
+
+            if not application:
+                raise ToolError(
+                    f"Application with id {input.id} does not exist. Find the application with the "
+                    "search_applications tool"
+                )
+
+            if application.status == ApplicationStatus.WISHLIST:
+                raise ToolError(
+                    "Cannot update the status of a wishlist application. Mark it applied with "
+                    "the add_application tool"
+                )
+
+            available_statuses = STATUS_TRANSITIONS[application.status]
+
+            if not available_statuses:
+                raise ToolError(
+                    f"Cannot move an application out of final status {application.status}"
+                )
+            if input.status not in available_statuses:
+                available_statuses_message = ", ".join(s.value for s in available_statuses)
+
+                raise ToolError(
+                    f"Cannot move application from {application.status} to {input.status}. "
+                    f"Allowed statuses: {available_statuses_message}"
+                )
+
+            application.status = input.status
+
+            session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
+
+            await session.commit()
+            await session.refresh(application)
+
+        return ApplicationDetails.model_validate(application)
 
     async def search_applications(
         self, input: SearchApplicationsInput
@@ -149,7 +178,7 @@ class ApplicationService:
                     stmt, limit=input.limit, cursor=input.cursor
                 )
             except ValueError:
-                raise ToolError("Failed to decode cursor")
+                raise ToolError("Failed to decode cursor. Attempt to search without cursor")
 
         return CursorPage[ApplicationDetails](
             items=[ApplicationDetails.model_validate(item) for item in page.items],

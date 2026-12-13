@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from mcp import Client
@@ -19,7 +19,7 @@ async def _search(client: Client, **payload: Any) -> dict[str, Any]:
 
     assert not result.is_error
     assert result.structured_content is not None
-    return result.structured_content
+    return cast(dict[str, Any], result.structured_content)
 
 
 def _ids(page: dict[str, Any]) -> set[str]:
@@ -92,7 +92,9 @@ async def test_filter_by_date_range_is_inclusive(
     on_end = await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 11, 30))
     await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 10, 31))
     await ApplicationFactory.create_async(user_id=user_id, applied_on=date(2026, 12, 1))
-    await ApplicationFactory.create_async(user_id=user_id, applied_on=None)
+    await ApplicationFactory.create_async(
+        user_id=user_id, status=ApplicationStatus.WISHLIST, applied_on=None
+    )
 
     page = await _search(client, filters={"applied_between": ["2026-11-01", "2026-11-30"]})
 

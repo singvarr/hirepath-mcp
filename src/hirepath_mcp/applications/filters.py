@@ -1,5 +1,4 @@
 from sqlalchemy_filterset import BaseFilterSet, Filter, InFilter, RangeFilter
-from sqlalchemy.sql import operators as sa_op
 
 from hirepath_mcp.applications.models import Application
 
@@ -10,6 +9,9 @@ class ApplicationFilterSet(BaseFilterSet[Application]):
     Filters are combined with AND. Only the query is built here; the cursor paginator runs it.
     """
 
-    company = Filter(Application.company, lookup_expr=sa_op.ilike_op)
+    company = Filter(
+        Application.company,
+        lookup_expr=lambda field, value: field.icontains(value, autoescape=True),
+    )
     applied_between = RangeFilter(Application.applied_on)
     statuses = InFilter(Application.status)

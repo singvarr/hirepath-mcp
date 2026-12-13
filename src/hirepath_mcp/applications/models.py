@@ -1,14 +1,19 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
+from typing import cast
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
+    DateTime,
     Enum,
     ForeignKey,
     Index,
     String,
+    Table,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,6 +33,11 @@ class Application(Base):
     __tablename__ = "applications"
     __table_args__ = (
         Index("ix_cursor_key", "created_at", "id"),
+        # Leaving WISHLIST stamps applied_on; only a WISHLIST row may be without that date.
+        CheckConstraint(
+            f"status = '{ApplicationStatus.WISHLIST.value}' OR applied_on IS NOT NULL",
+            name="applied_on_required_unless_wishlist",
+        ),
         # Partial unique index: one active application per (user, company, role).
         Index(
             "uq_applications_user_id_company_role_active",
@@ -66,13 +76,16 @@ class Application(Base):
         lazy="raise",
         passive_deletes=True,
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), sort_order=2
+    )
 
 
 # The partial unique index as declared above: upserts read their ON CONFLICT target from it,
 # since Postgres can only infer a partial index from its columns + predicate, not by name.
 ACTIVE_APPLICATION_UNIQUE_INDEX = next(
     ix
-    for ix in Application.__table__.indexes
+    for ix in cast(Table, Application.__table__).indexes
     if ix.name == "uq_applications_user_id_company_role_active"
 )
 

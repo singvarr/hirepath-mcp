@@ -15,7 +15,6 @@ INACTIVE_STATUSES = (ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)
 """Closed applications don't block re-applying to the same role at the same company."""
 
 STATUS_TRANSITIONS: dict[ApplicationStatus, tuple[ApplicationStatus, ...] | None] = {
-    ApplicationStatus.WISHLIST: (ApplicationStatus.APPLIED, *INACTIVE_STATUSES),
     ApplicationStatus.APPLIED: (ApplicationStatus.INTERVIEWING, *INACTIVE_STATUSES),
     ApplicationStatus.INTERVIEWING: (ApplicationStatus.OFFER, *INACTIVE_STATUSES),
     ApplicationStatus.OFFER: (ApplicationStatus.ACCEPTED, *INACTIVE_STATUSES),
@@ -23,4 +22,7 @@ STATUS_TRANSITIONS: dict[ApplicationStatus, tuple[ApplicationStatus, ...] | None
     ApplicationStatus.REJECTED: None,
     ApplicationStatus.WITHDRAWN: None,
 }
-"""Active statuses move one step forward or close out; terminal statuses (None) can't transition."""
+"""Active statuses move one step forward or close out; terminal statuses (None) can't transition.
+
+WISHLIST isn't here: it leaves the wishlist through add_application, not a status update.
+"""
