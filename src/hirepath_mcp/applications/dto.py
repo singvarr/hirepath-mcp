@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, ConfigDict, StringConstraints, model_validator
 
@@ -21,13 +21,10 @@ class CreateApplicationPayload(BaseModel):
     role: str = Annotated[str, StringConstraints(to_lower=True, max_length=200, min_length=1)]
     """Job title / role"""
     url: str | None = Field(default=None, max_length=2048, description="Link to the job posting")
-
-
-class UpdateApplicationStatusPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    id: uuid.UUID = Field(description="Application ID")
-    status: ApplicationStatus = Field(description="New application status")
+    status: Literal[ApplicationStatus.WISHLIST, ApplicationStatus.APPLIED] = Field(
+        default=ApplicationStatus.WISHLIST,
+        description="Initial application status",
+    )
     applied_on: date | None = Field(
         default=None,
         description=(
@@ -43,6 +40,13 @@ class UpdateApplicationStatusPayload(BaseModel):
                 f"not {self.status}"
             )
         return self
+
+
+class UpdateApplicationStatusPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID = Field(description="Application ID")
+    status: ApplicationStatus = Field(description="New application status")
 
 
 class ApplicationStats(BaseModel):

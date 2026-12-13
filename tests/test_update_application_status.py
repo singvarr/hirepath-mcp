@@ -50,12 +50,9 @@ async def _update_application_status(
     client: Client,
     application_id: uuid.UUID | str,
     status: ApplicationStatus,
-    applied_on: date | None = None,
 ) -> CallToolResult:
     """Call the `update_application_status` tool and return the raw result."""
     payload: dict[str, Any] = {"id": str(application_id), "status": status}
-    if applied_on is not None:
-        payload["applied_on"] = applied_on.isoformat()
     return await client.call_tool("update_application_status", {"input": payload})
 
 
@@ -234,61 +231,33 @@ async def test_leaving_wishlist_sets_applied_on(
     assert (await _refresh(db_session, application)).applied_on == date.today()
 
 
-async def test_applying_stores_given_applied_on(
+async def test_applied_on_is_not_accepted(
     client: Client,
     db_session: AsyncSession,
     user_id: uuid.UUID,
 ) -> None:
-    """Moving to applied with an explicit applied_on stores that date instead of today"""
-    applied_on = date(2026, 11, 1)
+    """applied_on is set when an application is added, not when its status is updated"""
     application = await ApplicationFactory.create_async(
         user_id=user_id, status=ApplicationStatus.WISHLIST, applied_on=None
     )
 
-    result = await _update_application_status(
-        client, application.id, ApplicationStatus.APPLIED, applied_on=applied_on
-    )
-
-    assert _unwrap(result)["applied_on"] == applied_on.isoformat()
-    assert (await _refresh(db_session, application)).applied_on == applied_on
-    await _assert_status_change_recorded(db_session, application, ApplicationStatus.APPLIED)
-
-
-@pytest.mark.parametrize(
-    ("current_status", "new_status"),
-    [
-        (ApplicationStatus.WISHLIST, ApplicationStatus.REJECTED),
-        (ApplicationStatus.WISHLIST, ApplicationStatus.WITHDRAWN),
-        (ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEWING),
-        (ApplicationStatus.INTERVIEWING, ApplicationStatus.OFFER),
-        (ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED),
-    ],
-    ids=lambda s: s.value,
-)
-async def test_applied_on_is_rejected_for_other_statuses(
-    client: Client,
-    db_session: AsyncSession,
-    user_id: uuid.UUID,
-    current_status: ApplicationStatus,
-    new_status: ApplicationStatus,
-) -> None:
-    """applied_on may only be passed with the applied status; otherwise nothing changes"""
-    application = await ApplicationFactory.create_async(user_id=user_id, status=current_status)
-    original_applied_on = application.applied_on
-
-    result = await _update_application_status(
-        client, application.id, new_status, applied_on=date(2026, 11, 1)
+    result = await client.call_tool(
+        "update_application_status",
+        {
+            "input": {
+                "id": str(application.id),
+                "status": ApplicationStatus.APPLIED,
+                "applied_on": "2026-11-01",
+            }
+        },
     )
 
     assert result.is_error
     assert isinstance(result.content[0], TextContent)
-    assert (
-        f"applied_on can only be set with status {ApplicationStatus.APPLIED}, not {new_status}"
-        in result.content[0].text
-    )
+    assert "input.applied_on" in result.content[0].text
     refreshed = await _refresh(db_session, application)
-    assert refreshed.status == current_status
-    assert refreshed.applied_on == original_applied_on
+    assert refreshed.status == ApplicationStatus.WISHLIST
+    assert refreshed.applied_on is None
     assert await _get_status_changes(db_session) == []
 
 

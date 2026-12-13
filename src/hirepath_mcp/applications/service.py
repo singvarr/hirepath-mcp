@@ -19,6 +19,7 @@ from hirepath_mcp.db.cursor_paginator import CursorPaginator
 from hirepath_mcp.db.models import CursorPage
 from hirepath_mcp.applications.constants.application_status import (
     ApplicationStatus,
+    INACTIVE_STATUSES,
     STATUS_TRANSITIONS,
 )
 from hirepath_mcp.applications.filters import ApplicationFilterSet
@@ -44,41 +45,57 @@ class ApplicationService:
 
     async def add_application(self, input: CreateApplicationPayload) -> CreateApplicationResponse:
         new_id = uuid4()
+        applied_on = (
+            (input.applied_on or date.today())
+            if input.status == ApplicationStatus.APPLIED
+            else None
+        )
 
         stmt = self._insert(Application).values(
-            **input.model_dump(),
+            **input.model_dump(exclude={"applied_on"}),
             id=new_id,
-            status=ApplicationStatus.WISHLIST,
             user_id=self._user_id,
-            applied_on=None,
+            applied_on=applied_on,
         )
 
         upsert = stmt.on_conflict_do_update(
             index_elements=list(ACTIVE_APPLICATION_UNIQUE_INDEX.columns),
             index_where=ACTIVE_APPLICATION_UNIQUE_INDEX.dialect_options["postgresql"]["where"],
-            # This is no-op DO UPDATE (role already equals excluded.role) exists only so RETURNING
-            # yields the conflicting row in the same atomic statement: no follow-up SELECT, no
-            # TOCTOU window. onupdate (updated_at) is not applied to ON CONFLICT updates, so the row
-            # comes back unchanged.
-            set_={"role": stmt.excluded.role},
+            set_={
+                "status": stmt.excluded.status,
+                "applied_on": stmt.excluded.applied_on,
+                "updated_at": func.now(),
+            },
+            where=(Application.status == ApplicationStatus.WISHLIST)
+            & (stmt.excluded.status != ApplicationStatus.WISHLIST),
         ).returning(Application)
 
         async with self._sessionmaker() as session:
-            application = (await session.execute(upsert)).scalar_one()
-            is_created = application.id == new_id
+            application = (await session.execute(upsert)).scalar_one_or_none()
 
-            if is_created:
-                session.add(
-                    ApplicationStatusChange(
-                        application_id=application.id,
-                        status=ApplicationStatus.WISHLIST,
+            if application is None:
+                existing = await session.scalar(
+                    select(Application).where(
+                        Application.user_id == self._user_id,
+                        Application.company == input.company,
+                        Application.role == input.role,
+                        Application.status.not_in(INACTIVE_STATUSES),
                     )
                 )
+                await session.commit()
+
+                return CreateApplicationResponse(
+                    is_created=False,
+                    result=ApplicationDetails.model_validate(existing),
+                )
+
+            # A returned row was either inserted with input.status or moved to it from WISHLIST.
+            session.add(ApplicationStatusChange(application_id=application.id, status=input.status))
 
             await session.commit()
 
         return CreateApplicationResponse(
-            is_created=is_created,
+            is_created=application.id == new_id,
             result=ApplicationDetails.model_validate(application),
         )
 
@@ -104,19 +121,16 @@ class ApplicationService:
                     f"Cannot move an application out of final status {application.status}"
                 )
             if input.status not in available_statuses:
-                available_statuses_message = ', '.join(available_statuses)
+                available_statuses_message = ", ".join(available_statuses)
 
                 raise ToolError(
                     f"Cannot move application from {application.status} to {input.status}. "
                     f"Allowed statuses: {available_statuses_message}"
                 )
 
-            # Every status past WISHLIST needs applied_on. APPLIED takes the caller's date or today;
-            # WISHLIST -> REJECTED/WITHDRAWN skips APPLIED, so it is stamped with today. Later
-            # transitions keep the date already set.
-            if input.status == ApplicationStatus.APPLIED:
-                application.applied_on = input.applied_on or date.today()
-            elif application.status == ApplicationStatus.WISHLIST:
+            # Every status past WISHLIST needs applied_on, including WISHLIST -> REJECTED/WITHDRAWN
+            # which skips APPLIED; later transitions keep the date already set.
+            if application.status == ApplicationStatus.WISHLIST:
                 application.applied_on = date.today()
 
             application.status = input.status

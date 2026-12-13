@@ -88,8 +88,8 @@ mcp = MCPServer(
         open_world_hint=False,
     ),
     description=(
-        "Creates a new application in wishlist or returns existing one if the application was "
-        "submitted earlier."
+        "Creates a new application as applied one or in wishlist. Returns existing one if the "
+        "application was submitted earlier."
     )
 )
 async def add_application(
