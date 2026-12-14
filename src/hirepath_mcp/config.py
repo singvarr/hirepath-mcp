@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     user_id: UUID
+    # Folder for LocalFileStorage; a relative path is resolved against the working directory.
+    uploads_path: Path
 
     db_echo: bool = False
     db_pool_size: int = 5

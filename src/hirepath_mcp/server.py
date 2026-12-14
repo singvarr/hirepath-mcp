@@ -7,6 +7,7 @@ from uuid import UUID
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from mcp.types import ToolAnnotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -22,9 +23,12 @@ from hirepath_mcp.applications.dto import (
     UpdateApplicationStatusPayload,
 )
 from hirepath_mcp.config import get_settings
+from hirepath_mcp.cv.dto import CVDetails, UploadCVPayload
+from hirepath_mcp.cv.service import CVService
 from hirepath_mcp.db.bootstrap import create_engine, create_sessionmaker
 from hirepath_mcp.db.dialect_insert import get_dialect_insert
 from hirepath_mcp.db.models import CursorPage
+from hirepath_mcp.file_upload.implementations.local import LocalFileStorage
 
 # stderr only: stdout is reserved for the protocol on stdio
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
@@ -39,6 +43,18 @@ class AppContext:
     sessionmaker: async_sessionmaker[AsyncSession]
     user_id: UUID
     applications: ApplicationService
+    cvs: CVService
+
+
+# The running server's AppContext. Static resources (no URI params) get no Context in this SDK,
+# so they read the lifespan state from here; tools keep using ctx.request_context.
+_app_context: AppContext | None = None
+
+
+def _get_app_context() -> AppContext:
+    if _app_context is None:
+        raise RuntimeError("The server lifespan has not started")
+    return _app_context
 
 
 @asynccontextmanager
@@ -60,7 +76,7 @@ async def lifespan(_: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         sessionmaker = create_sessionmaker(engine)
         insert = get_dialect_insert(engine)
 
-        yield AppContext(
+        app_context = AppContext(
             engine=engine,
             sessionmaker=sessionmaker,
             user_id=settings.user_id,
@@ -69,7 +85,19 @@ async def lifespan(_: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
                 user_id=settings.user_id,
                 insert=insert,
             ),
+            cvs=CVService(
+                sessionmaker=sessionmaker,
+                user_id=settings.user_id,
+                storage=LocalFileStorage(settings.uploads_path),
+            ),
         )
+
+        global _app_context
+        _app_context = app_context
+        try:
+            yield app_context
+        finally:
+            _app_context = None
     finally:
         await engine.dispose()
         log.info("database engine disposed")
@@ -91,7 +119,7 @@ mcp = MCPServer(
     description=(
         "Creates a new application as applied one or in wishlist. Returns existing one if the "
         "application was submitted earlier."
-    )
+    ),
 )
 async def add_application(
     ctx: Context[AppContext],
@@ -140,16 +168,38 @@ async def get_pipeline_stats(ctx: Context[AppContext]) -> PipelineStats:
     return await app.applications.get_pipeline_stats()
 
 
+@mcp.tool(
+    title="Upload CV",
+    description=(
+        "Uploads the user's CV as a Markdown (.md) file, max 5 MB. Every upload is stored as a "
+        "new version; the latest version is the current CV"
+    ),
+    annotations=ToolAnnotations(destructive_hint=False, open_world_hint=False),
+)
+async def upload_cv(ctx: Context[AppContext], input: UploadCVPayload) -> CVDetails:
+    app = ctx.request_context.lifespan_context
+    return await app.cvs.upload_cv(input)
+
+
 @mcp.resource(RESOURCE_URI_SCHEMAS["application"], name="get application by id")
 async def get_application(id: UUID):
     pass
 
 
 @mcp.resource(
-    RESOURCE_URI_SCHEMAS["current_cv"], name="get current CV", mime_type="application/pdf"
+    RESOURCE_URI_SCHEMAS["current_cv"],
+    name="get current CV",
+    description="Markdown text of the user's latest CV version",
+    mime_type="text/markdown",
 )
-async def get_current_cv():
-    pass
+async def get_current_cv() -> str:
+    try:
+        cv = await _get_app_context().cvs.get_current_cv()
+    except ToolError as e:
+        # A ToolError escaping a resource reaches the client only as a generic "Error reading
+        # resource"; ResourceNotFoundError carries the message through.
+        raise ResourceNotFoundError(str(e)) from e
+    return cv.content
 
 
 def main() -> None:

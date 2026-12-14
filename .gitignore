@@ -4,3 +4,7 @@ Scripts
 .env
 .venv
 *.pyc
+
+# Uploaded files (kept: .gitkeep so the folder exists after clone)
+/uploads/*
+!/uploads/.gitkeep

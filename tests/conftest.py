@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from mcp import Client
@@ -58,7 +59,10 @@ def user_id() -> uuid.UUID:
 
 @pytest.fixture
 async def client(
-    engine: AsyncEngine, user_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+    engine: AsyncEngine,
+    user_id: uuid.UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> AsyncIterator[Client]:
     """An in-process MCP client whose server lifespan uses the in-memory SQLite engine."""
     monkeypatch.setattr(
@@ -69,6 +73,7 @@ async def client(
             postgres_password="test",  # pyright: ignore[reportArgumentType]
             postgres_db="test",
             user_id=user_id,
+            uploads_path=tmp_path,
         ),
     )
     monkeypatch.setattr(server, "create_engine", lambda _settings: engine)
