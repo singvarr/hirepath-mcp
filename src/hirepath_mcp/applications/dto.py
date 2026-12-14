@@ -1,12 +1,21 @@
 import uuid
 from datetime import date, datetime
+from abc import ABC
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    computed_field,
+    Field,
+    model_validator,
+    StringConstraints,
+)
 
 from hirepath_mcp.applications.constants.application_status import ApplicationStatus
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
+from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
 
 CompanyName = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=200)
