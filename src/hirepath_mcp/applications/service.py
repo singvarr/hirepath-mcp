@@ -3,6 +3,7 @@ from statistics import fmean
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -55,6 +56,9 @@ class ApplicationService:
             application = (await session.scalars(stmt)).one_or_none()
 
             if application:
+                if application.user_id != self._user_id:
+                    return None
+
                 return ApplicationWithHistory.model_validate(application)
 
             return None

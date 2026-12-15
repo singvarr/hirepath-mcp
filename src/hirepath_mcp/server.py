@@ -16,6 +16,7 @@ from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
 from hirepath_mcp.applications.service import ApplicationService
 from hirepath_mcp.applications.dto import (
     ApplicationDetails,
+    ApplicationWithHistory,
     CreateApplicationPayload,
     CreateApplicationResponse,
     PipelineStats,
@@ -181,8 +182,32 @@ async def upload_cv(ctx: Context[AppContext], input: UploadCVPayload) -> CVDetai
     return await app.cvs.upload_cv(input)
 
 
-@mcp.resource(RESOURCE_URI_SCHEMAS["application"], name="get application by id")
-async def get_application(id: UUID):
+@mcp.resource(
+    uri=RESOURCE_URI_SCHEMAS["application"],
+    name="Application details",
+    mime_type="application/json",
+    description=(
+        "Returns application details by application id with its history and possible status "
+        "transitions"
+    ),
+)
+async def get_application(ctx: Context[AppContext], id: UUID) -> ApplicationWithHistory:
+    app = ctx.request_context.lifespan_context
+    result = app.applications.get_application_with_history(id=id)
+
+    if not result:
+        raise ResourceNotFoundError(
+            f"Application {id} is not found. Ask assistant to find a list of applications"
+        )
+
+    return result
+
+
+@mcp.prompt()
+async def interview_prep(
+    ctx: Context[AppContext], 
+    application_id: UUID,
+) -> list:
     pass
 
 
@@ -196,8 +221,6 @@ async def get_current_cv() -> str:
     try:
         cv = await _get_app_context().cvs.get_current_cv()
     except ToolError as e:
-        # A ToolError escaping a resource reaches the client only as a generic "Error reading
-        # resource"; ResourceNotFoundError carries the message through.
         raise ResourceNotFoundError(str(e)) from e
     return cv.content
 

@@ -39,10 +39,9 @@ class CVService:
                 session.add(cv)
                 await session.commit()
         except BaseException as e:
-            # No row points at the file, so it would never be read or cleaned up.
             await self._storage.remove(key)
+
             if isinstance(e, IntegrityError):
-                # Another upload took the same version number at the same moment.
                 raise ToolError("Another CV upload happened at the same time. Try again") from e
             raise
 
@@ -54,7 +53,7 @@ class CVService:
                 select(CV).where(CV.user_id == self._user_id).order_by(CV.version.desc()).limit(1)
             )
 
-        if cv is None:
+        if not cv:
             raise ToolError("No CV is uploaded. Upload one with the upload_cv tool")
 
         try:

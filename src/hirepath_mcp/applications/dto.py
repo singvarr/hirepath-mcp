@@ -12,7 +12,10 @@ from pydantic import (
     StringConstraints,
 )
 
-from hirepath_mcp.applications.constants.application_status import ApplicationStatus
+from hirepath_mcp.applications.constants.application_status import (
+    ApplicationStatus,
+    STATUS_TRANSITIONS,
+)
 from hirepath_mcp.app.constants.max_applications_per_page import MAX_APPLICATIONS_PER_PAGE
 from hirepath_mcp.db.constants.default_pagination_limit import DEFAULT_PAGINATION_LIMIT
 from hirepath_mcp.app.constants.resource_uri_schemas import RESOURCE_URI_SCHEMAS
@@ -85,6 +88,7 @@ class PipelineStats(BaseModel):
 
 class ApplicationBase(BaseModel, ABC):
     """Fields shared by every application DTOs"""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -97,6 +101,11 @@ class ApplicationBase(BaseModel, ABC):
     applied_on: date | None = None
     created_at: datetime
     updated_at: datetime
+
+    @computed_field(description="Statuses this application can move to; null if it is final")
+    @property
+    def allowed_status_transitions(self) -> tuple[ApplicationStatus, ...] | None:
+        return STATUS_TRANSITIONS[self.status]
 
 
 class ApplicationStatusChangeDetails(BaseModel):
