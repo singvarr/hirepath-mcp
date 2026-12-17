@@ -15,6 +15,7 @@ INACTIVE_STATUSES = (ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)
 """Closed applications don't block re-applying to the same role at the same company."""
 
 STATUS_TRANSITIONS: dict[ApplicationStatus, tuple[ApplicationStatus, ...] | None] = {
+    ApplicationStatus.WISHLIST: (ApplicationStatus.APPLIED, ApplicationStatus.WITHDRAWN),
     ApplicationStatus.APPLIED: (ApplicationStatus.INTERVIEWING, *INACTIVE_STATUSES),
     ApplicationStatus.INTERVIEWING: (ApplicationStatus.OFFER, *INACTIVE_STATUSES),
     ApplicationStatus.OFFER: (ApplicationStatus.ACCEPTED, *INACTIVE_STATUSES),

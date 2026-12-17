@@ -50,7 +50,10 @@ class CVService:
     async def get_current_cv(self) -> CurrentCV:
         async with self._sessionmaker() as session:
             cv = await session.scalar(
-                select(CV).where(CV.user_id == self._user_id).order_by(CV.version.desc()).limit(1)
+                select(CV)
+                .where(CV.user_id == self._user_id)
+                .order_by(CV.version.desc())
+                .limit(1)
             )
 
         if not cv:

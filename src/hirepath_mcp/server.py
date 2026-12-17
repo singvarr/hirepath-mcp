@@ -4,11 +4,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from uuid import UUID
+import asyncio
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from mcp.types import ToolAnnotations
+from mcp.server.mcpserver.prompts.base import AssistantMessage, Message, UserMessage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -183,8 +185,11 @@ async def upload_cv(ctx: Context[AppContext], input: UploadCVPayload) -> CVDetai
 
 
 @mcp.resource(
+    mcp,
     uri=RESOURCE_URI_SCHEMAS["application"],
-    name="Application details",
+    last_modified=lambda application: application.updated_at,
+    name="application_details",
+    title="Application details",
     mime_type="application/json",
     description=(
         "Returns application details by application id with its history and possible status "
@@ -193,7 +198,7 @@ async def upload_cv(ctx: Context[AppContext], input: UploadCVPayload) -> CVDetai
 )
 async def get_application(ctx: Context[AppContext], id: UUID) -> ApplicationWithHistory:
     app = ctx.request_context.lifespan_context
-    result = app.applications.get_application_with_history(id=id)
+    result = await app.applications.get_application_with_history(id=id)
 
     if not result:
         raise ResourceNotFoundError(
@@ -203,17 +208,10 @@ async def get_application(ctx: Context[AppContext], id: UUID) -> ApplicationWith
     return result
 
 
-@mcp.prompt()
-async def interview_prep(
-    ctx: Context[AppContext], 
-    application_id: UUID,
-) -> list:
-    pass
-
-
 @mcp.resource(
     RESOURCE_URI_SCHEMAS["current_cv"],
-    name="get current CV",
+    name="current_user_cv",
+    title="Current CV",
     description="Markdown text of the user's latest CV version",
     mime_type="text/markdown",
 )
@@ -222,7 +220,23 @@ async def get_current_cv() -> str:
         cv = await _get_app_context().cvs.get_current_cv()
     except ToolError as e:
         raise ResourceNotFoundError(str(e)) from e
+
     return cv.content
+
+
+@mcp.prompt()
+async def interview_prep(ctx: Context[AppContext], application_id: UUID) -> list[Message]:
+    app = ctx.request_context.lifespan_context
+    application, cv = asyncio.gather(
+        app.applications.get_application_with_history(id=application_id),
+        app.cvs.get_current_cv(),
+    )
+    
+    return [
+        UserMessage(content=)
+    ]
+
+    # return ()
 
 
 def main() -> None:
