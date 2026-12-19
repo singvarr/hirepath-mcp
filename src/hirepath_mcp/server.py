@@ -11,8 +11,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from mcp.types import ToolAnnotations
 from mcp.types import EmbeddedResource, TextResourceContents
-from mcp.server.mcpserver.prompts.base import AssistantMessage, Message, UserMessage
-from mcp.server.mcpserver.resources import Resource
+from mcp.server.mcpserver.prompts.base import Message, UserMessage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -188,9 +187,8 @@ async def upload_cv(ctx: Context[AppContext], input: UploadCVPayload) -> CVDetai
 
 
 @mcp.resource(
-    mcp,
     uri=RESOURCE_URI_SCHEMAS["application"],
-    last_modified=lambda application: application.updated_at,
+    # last_modified=lambda application: application.updated_at,
     name="application_details",
     title="Application details",
     mime_type="application/json",
@@ -227,7 +225,13 @@ async def get_current_cv() -> str:
     return cv.content
 
 
-@mcp.prompt()
+@mcp.prompt(
+    name="interview_prep",
+    title=(
+        "Asks to prepare to job interview, analyze fit and find missing parts by comparing current "
+        "version of CV and application"
+    )
+)
 async def interview_prep(ctx: Context[AppContext], application_id: UUID) -> list[Message]:
     app = ctx.request_context.lifespan_context
     application, cv = await asyncio.gather(
@@ -244,7 +248,7 @@ async def interview_prep(ctx: Context[AppContext], application_id: UUID) -> list
         UserMessage(
             content=EmbeddedResource(
                 resource=TextResourceContents(
-                    uri=RESOURCE_URI_SCHEMAS["current_cv"].format(application.id),
+                    uri=RESOURCE_URI_SCHEMAS["current_cv"].format(id=application.id),
                     mime_type="application/json",
                     text=application.model_dump_json(),
                 )
@@ -259,7 +263,7 @@ async def interview_prep(ctx: Context[AppContext], application_id: UUID) -> list
                 ),
             )
         ),
-        UserMessage(str=INTERVIEW_PREP_PROMPT),
+        UserMessage(content=INTERVIEW_PREP_PROMPT),
     ]
 
 
