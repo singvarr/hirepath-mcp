@@ -10,7 +10,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from mcp.types import ToolAnnotations
+from mcp.types import EmbeddedResource, TextResourceContents
 from mcp.server.mcpserver.prompts.base import AssistantMessage, Message, UserMessage
+from mcp.server.mcpserver.resources import Resource
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -32,6 +34,7 @@ from hirepath_mcp.db.bootstrap import create_engine, create_sessionmaker
 from hirepath_mcp.db.dialect_insert import get_dialect_insert
 from hirepath_mcp.db.models import CursorPage
 from hirepath_mcp.file_upload.implementations.local import LocalFileStorage
+from hirepath_mcp.prompts.interview_prep import INTERVIEW_PREP_PROMPT
 
 # stderr only: stdout is reserved for the protocol on stdio
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
@@ -227,16 +230,37 @@ async def get_current_cv() -> str:
 @mcp.prompt()
 async def interview_prep(ctx: Context[AppContext], application_id: UUID) -> list[Message]:
     app = ctx.request_context.lifespan_context
-    application, cv = asyncio.gather(
+    application, cv = await asyncio.gather(
         app.applications.get_application_with_history(id=application_id),
         app.cvs.get_current_cv(),
     )
-    
-    return [
-        UserMessage(content=)
-    ]
 
-    # return ()
+    if not application:
+        pass
+    if not cv:
+        pass
+
+    return [
+        UserMessage(
+            content=EmbeddedResource(
+                resource=TextResourceContents(
+                    uri=RESOURCE_URI_SCHEMAS["current_cv"].format(application.id),
+                    mime_type="application/json",
+                    text=application.model_dump_json(),
+                )
+            )
+        ),
+        UserMessage(
+            content=EmbeddedResource(
+                resource=TextResourceContents(
+                    uri=RESOURCE_URI_SCHEMAS["current_cv"],
+                    mime_type="text/markdown",
+                    content=cv.content,
+                ),
+            )
+        ),
+        UserMessage(str=INTERVIEW_PREP_PROMPT),
+    ]
 
 
 def main() -> None:
